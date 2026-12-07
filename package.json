@@ -1,0 +1,12 @@
+{
+  "name": "llm-benchmark-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive charts of an LLM serving benchmark: Qwen4-35B-A3B on one RTX PRO 6000 with vLLM",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs serve"
+  }
+}

@@ -1,0 +1,274 @@
+<style>
+/* VOICE: a lab bench report - plain, exact, the finding first.
+   IDEA: an instrument readout: what one GPU does as more people arrive.
+   PICTURE: the two capacity curves (speed per person vs total output) side by side.
+   COLOUR and TYPE: dashboard tokens; series 1 = per person / median, series 2 = total / slowest 10%.
+   LAYOUT: finding + four readings, then users, waiting line, prompt length, long documents, table. */
+.pb{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--cds-gap-xl);font-family:var(--font-anthropic-sans)}
+.pb *{min-width:0;box-sizing:border-box}
+.pb h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);line-height:1.1;margin:0;text-wrap:balance}
+.pb h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-xs);text-wrap:balance}
+.pb p{margin:0;max-width:70ch}
+.pb .lede{font-size:var(--cds-font-size-body);margin-top:var(--cds-gap-sm)}
+.pb .muted{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.pb .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:var(--cds-gap-md)}
+.pb .tile,.pb .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg)}
+.pb .tile .v{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(28px,4vw,40px);line-height:1.1;margin:var(--cds-gap-xs) 0}
+.pb .tile .k{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.pb .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:var(--cds-gap-md)}
+.pb .chart{position:relative;min-height:280px;margin-top:var(--cds-gap-sm)}
+.pb .chart svg{display:block;width:100%;height:280px;overflow:visible}
+.pb .chart text{fill:var(--cds-text-secondary);font-size:var(--cds-font-size-caption);font-family:var(--font-anthropic-sans)}
+.pb .chart .lbl{fill:var(--color-fg)}
+.pb .grid line{stroke:var(--cds-chart-grid)}
+.pb .axis path,.pb .axis line{stroke:var(--cds-chart-axis)}
+.pb .ref{stroke:var(--cds-chart-reference);stroke-width:1}
+.pb .tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:6px 10px;font-size:var(--cds-font-size-caption);white-space:nowrap;z-index:2}
+.pb .tip b{font-weight:var(--cds-font-weight-medium)}
+.pb .key{display:flex;flex-wrap:wrap;gap:var(--cds-gap-md);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-top:var(--cds-gap-xs)}
+.pb .key i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:6px}
+.pb .scroll{overflow-x:auto}
+.pb table{border-collapse:collapse;width:100%;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.pb th,.pb td{padding:6px 10px;border-bottom:1px solid var(--color-border-line);text-align:right;white-space:nowrap}
+.pb th{font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted)}
+.pb th:first-child,.pb td:first-child{text-align:left}
+.pb details summary{cursor:pointer;font-weight:var(--cds-font-weight-medium)}
+.pb details ul{margin:var(--cds-gap-sm) 0 0;padding-left:1.2em;max-width:75ch}
+.pb .err{color:var(--color-bad)}
+</style>
+
+<div class="pb">
+  <header id="top">
+    <h1>Qwen4-35B-A3B on one RTX PRO 6000: speed, latency and how many people it can serve</h1>
+    <p class="lede">One person gets <b data-draw="t-solo" data-source="headline" data-field="solo_tok_s" data-row="0" class="dash-skeleton"></b> tokens/s. The server works on at most <b data-draw="t-maxrun" data-source="headline" data-field="max_running" data-row="0" class="dash-skeleton"></b> requests at once; everyone past that waits in line, and total output levels off at about <b data-draw="t-best" data-source="headline" data-field="best_total_tok_s" data-row="0" class="dash-skeleton"></b> tokens/s.</p>
+    <p class="muted" style="margin-top:6px">vLLM (qwen4 image), BF16 weights, thinking off, 7 Dec 2026. Every step used brand-new prompts, so nothing was served from cache.</p>
+  </header>
+
+  <section class="tiles" id="readings">
+    <div class="tile"><div class="k">Speed for one person</div><div class="v"><span data-draw="v-solo" data-source="headline" data-field="solo_tok_s" data-row="0" class="dash-skeleton"></span></div><div class="k">tokens/s, real chats, median</div></div>
+    <div class="tile"><div class="k">Answer starts after (one person)</div><div class="v"><span data-draw="v-ttft" data-source="headline" data-field="solo_ttft_ms" data-row="0" class="dash-skeleton"></span></div><div class="k">milliseconds, median</div></div>
+    <div class="tile"><div class="k">Requests processed at once</div><div class="v"><span data-draw="v-maxrun" data-source="headline" data-field="max_running" data-row="0" class="dash-skeleton"></span></div><div class="k">the rest queue</div></div>
+    <div class="tile"><div class="k">Total output, fully loaded</div><div class="v"><span data-draw="v-best" data-source="headline" data-field="best_total_tok_s" data-row="0" class="dash-skeleton"></span></div><div class="k">tokens/s across all users</div></div>
+  </section>
+
+  <section id="users">
+    <h2>More users: each gets slower, the server does more in total</h2>
+    <p class="muted">Real ChatGPT conversations (ShareGPT), about 280 tokens in and 200 out each. Horizontal axis: people sending requests at the same moment.</p>
+    <div class="pair">
+      <div class="card" id="users-speed"><b>Speed each person sees</b><div class="muted">tokens/s</div>
+        <div class="chart" data-draw="c-speed" data-source="users"></div>
+        <div class="key"><span><i style="background:var(--s1)"></i>Typical person (median)</span><span><i style="background:var(--s2)"></i>Slowest 10%</span></div></div>
+      <div class="card" id="users-total"><b>Total output of the server</b><div class="muted">tokens/s, all users together</div>
+        <div class="chart" data-draw="c-total" data-source="users"></div></div>
+    </div>
+  </section>
+
+  <section id="queue">
+    <h2>Past <span data-draw="t-maxrun2" data-source="headline" data-field="max_running" data-row="0" class="dash-skeleton"></span> requests, the wait before the first word grows with the line</h2>
+    <div class="pair">
+      <div class="card" id="queue-ttft"><b>Time until the answer starts</b><div class="muted">seconds, log scale</div>
+        <div class="chart" data-draw="c-ttft" data-source="users"></div>
+        <div class="key"><span><i style="background:var(--s1)"></i>Typical (median)</span><span><i style="background:var(--s2)"></i>Slowest 10%</span></div></div>
+      <div class="card" id="queue-timeline"><b>Inside the server during the test</b><div class="muted">requests, sampled every second</div>
+        <div class="chart" data-draw="c-timeline" data-source="timeline"></div>
+        <div class="key"><span><i style="background:var(--s1)"></i>Being processed</span><span><i style="background:var(--s2)"></i>Waiting in line</span></div></div>
+    </div>
+    <p class="muted" style="margin-top:var(--cds-gap-sm)">Why the cap: this model mixes two kinds of attention, so vLLM cuts its cache into 2,176-token blocks and every request takes at least one block in each of 7 cache groups, however short it is. The cache fills with reserved blocks long before it fills with text.</p>
+  </section>
+
+  <section id="context">
+    <h2>Longer prompts: the wait grows, the writing speed barely changes</h2>
+    <p class="muted">One person, synthetic prompts of exact length, 256 tokens written each. Writing speed jumps around because these prompts are random tokens: how many of the model's 3 drafted tokens it keeps depends on how predictable the text is. Read it as "about 150–300 tokens/s at any length", not as a trend.</p>
+    <div class="pair">
+      <div class="card" id="ctx-ttft"><b>Time until the answer starts</b><div class="muted">seconds, both axes log scale</div>
+        <div class="chart" data-draw="c-ctx-ttft" data-source="context"></div></div>
+      <div class="card" id="ctx-speed"><b>Writing speed once it starts</b><div class="muted">tokens/s</div>
+        <div class="chart" data-draw="c-ctx-speed" data-source="context"></div></div>
+    </div>
+  </section>
+
+  <section id="longdocs">
+    <h2>Users who each send a 32K-token document</h2>
+    <p class="muted">Synthetic 32,768-token prompts, 512 tokens written each. Long prompts need more cache blocks each, so the cap drops to 24 requests at once (from 39 for short chats); past 16 users each person gets about 18 tokens/s and the line grows.</p>
+    <div class="pair">
+      <div class="card" id="ld-speed"><b>Speed each person sees</b><div class="muted">tokens/s, median</div>
+        <div class="chart" data-draw="c-ld-speed" data-source="longdocs"></div></div>
+      <div class="card" id="ld-ttft"><b>Time until the answer starts</b><div class="muted">seconds, log scale</div>
+        <div class="chart" data-draw="c-ld-ttft" data-source="longdocs"></div>
+        <div class="key"><span><i style="background:var(--s1)"></i>Typical (median)</span><span><i style="background:var(--s2)"></i>Slowest 10%</span></div></div>
+    </div>
+  </section>
+
+  <section id="table">
+    <h2>Every step of the users test</h2>
+    <div class="scroll">
+      <table data-source="users" data-row-key="users">
+        <thead><tr><th data-field="users">Users</th><th data-field="completed">Requests</th><th data-field="failed">Failed</th><th data-field="per_user_tok_s_p50">Per person tok/s</th><th data-field="total_output_tok_s">Total tok/s</th><th data-field="ttft_s_p50">Start, median s</th><th data-field="ttft_s_p90">Start, slowest 10% s</th><th data-field="e2e_s_p50">Whole answer, median s</th><th data-field="peak_running">Peak processing</th><th data-field="peak_waiting">Peak waiting</th><th data-field="peak_kv_cache_pct">Peak cache %</th><th data-field="peak_gpu_power_w">Peak power W</th></tr></thead>
+        <tbody data-draw="tbl"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details id="method">
+    <summary>How this was measured, and what the terms mean</summary>
+    <ul>
+      <li><b>Speed each person sees</b>: 1 ÷ the median time between tokens for that request. Thinking was off; with thinking on, answers are longer but tokens arrive at the same rate.</li>
+      <li><b>Time until the answer starts</b> (time to first token): from sending the request to the first word, including any wait in line and reading the prompt.</li>
+      <li><b>Slowest 10%</b>: the 90th percentile. One in ten requests was this slow or slower.</li>
+      <li>Each step keeps the stated number of requests in flight, sends 3× that many in total (at least 24), and uses new prompts, so the prefix cache never helps. Real traffic that resends the same conversation would start faster.</li>
+      <li>The model drafts 3 tokens ahead and keeps the ones that are right (speculative decoding); on real chats it kept about 2.5 per step, which is why one person sees about 200 tokens/s.</li>
+      <li>Tool: <code>vllm bench serve</code>. The benchmark scripts and every raw result are in <a href="https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/main/benchmarks/perf">llm-server-rtx-pro-6000</a>; the CSVs this page draws are in its <a href="data/users.csv">data/</a> folder.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+{
+  const root = document.querySelector('.pb');
+  if (root) { root.style.setProperty('--s1', dash.colors[0]); root.style.setProperty('--s2', dash.colors[1]); }
+  const num = (v) => (v === '' || v == null ? NaN : +v);
+  const f0 = d3.format(',.0f'), f1 = d3.format(',.1f');
+  const secs = (s) => (s < 1 ? f0(s * 1000) + ' ms' : s < 10 ? f1(s) + ' s' : f0(s) + ' s');
+  const tokFmt = (n) => (n >= 1e6 ? d3.format('.2~f')(n / 1e6) + 'M' : n >= 1000 ? f0(n / 1000) + 'K' : f0(n));
+
+  dash.calc('headline', {
+    title: 'Headline readings',
+    description: 'Single-user speed and start time (1 user), most requests the server processed at once, and the best total output, from the users test.',
+    inputs: ['users'],
+    fn: (users) => {
+      const r = users.map((u) => ({ u: +u.users, solo: +u.per_user_tok_s_p50, ttft: +u.ttft_s_p50, run: +u.peak_running, tot: +u.total_output_tok_s }));
+      const one = r.find((x) => x.u === 1) || {};
+      return [{
+        solo_tok_s: Math.round(one.solo || 0),
+        solo_ttft_ms: Math.round((one.ttft || 0) * 1000),
+        max_running: d3.max(r, (x) => x.run) || 0,
+        best_total_tok_s: Math.round(d3.max(r, (x) => x.tot) || 0),
+      }];
+    },
+  });
+
+  const headVal = (field, fmt) => (el) => {
+    const h = dash.data('headline');
+    if (h.status !== 'ok' || !h.data || !h.data[0]) { el.textContent = '—'; if (h.status !== 'loading') el.classList.remove('dash-skeleton'); return; }
+    el.textContent = fmt(h.data[0][field]); el.classList.remove('dash-skeleton');
+  };
+  for (const n of ['t-solo', 'v-solo']) dash.draw(n, headVal('solo_tok_s', f0));
+  for (const n of ['t-maxrun', 't-maxrun2', 'v-maxrun']) dash.draw(n, headVal('max_running', f0));
+  for (const n of ['t-best', 'v-best']) dash.draw(n, headVal('best_total_tok_s', f0));
+  dash.draw('v-ttft', headVal('solo_ttft_ms', f0));
+
+  // Line chart with point markers, crosshair tooltip and optional log axes.
+  function lineChart(el, src, o) {
+    const d = typeof src === 'string' ? dash.data(src) : src;   // a dataset id, or rows already prepared
+    if (d.status !== 'ok') { el.innerHTML = d.status === 'error' ? '<p class="err">This chart could not load its data.</p>' : ''; return; }
+    const rows = d.data.map((r) => ({ ...r, _x: num(r[o.x]) })).filter((r) => !isNaN(r._x)).sort((a, b) => a._x - b._x);
+    const W = el.clientWidth || 320, H = 280, narrow = W < 420;
+    const m = { t: 12, r: 16, b: 30, l: o.left || 52 };
+    const xs = (o.xlog ? d3.scaleLog().base(2) : d3.scaleLinear()).domain(d3.extent(rows, (r) => r._x)).range([m.l, W - m.r]);
+    const vals = o.series.flatMap((s) => rows.map((r) => num(r[s.key]))).filter((v) => !isNaN(v) && (!o.ylog || v > 0));
+    const ys = (o.ylog ? d3.scaleLog().domain([d3.min(vals) * 0.8, d3.max(vals) * 1.25]) : d3.scaleLinear().domain([0, d3.max(vals) * 1.1])).nice().range([H - m.b, m.t]);
+    const xt = o.xticks ? o.xticks.filter((t) => t >= xs.domain()[0] && t <= xs.domain()[1]) : xs.ticks(narrow ? 4 : 7);
+    const xtv = narrow ? xt.filter((_, i) => i % 2 === 0 || i === xt.length - 1) : xt;
+    const yt = o.ylog ? ys.ticks(5).filter((t) => [1, 2, 5].includes(+String(t.toExponential()).charAt(0))) : ys.ticks(5);
+    const svg = d3.select(el).html('').append('svg').attr('role', 'img').attr('aria-label', o.aria);
+    svg.append('g').attr('class', 'grid').selectAll('line').data(yt).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', ys).attr('y2', ys);
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(xs).tickValues(xtv).tickFormat(o.xfmt || f0).tickSizeOuter(0));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(ys).tickValues(yt).tickFormat(o.yfmt || f0).tickSizeOuter(0)).call((g) => g.select('.domain').remove());
+    if (o.refX != null && o.refX >= xs.domain()[0] && o.refX <= xs.domain()[1]) {
+      svg.append('line').attr('class', 'ref').attr('x1', xs(o.refX)).attr('x2', xs(o.refX)).attr('y1', m.t).attr('y2', H - m.b);
+      svg.append('text').attr('class', 'lbl').attr('x', xs(o.refX) + 4).attr('y', m.t + 10).text(o.refLabel);
+    }
+    o.series.forEach((s, i) => {
+      const pts = rows.filter((r) => !isNaN(num(r[s.key])) && (!o.ylog || num(r[s.key]) > 0));
+      svg.append('path').attr('fill', 'none').style('stroke', dash.colors[i]).attr('stroke-width', 2)
+        .attr('d', d3.line().x((r) => xs(r._x)).y((r) => ys(num(r[s.key])))(pts));
+      if (o.dots !== false) svg.append('g').selectAll('circle').data(pts).join('circle').attr('r', 4).attr('cx', (r) => xs(r._x)).attr('cy', (r) => ys(num(r[s.key])))
+        .style('fill', dash.colors[i]).style('stroke', 'var(--color-panel)').attr('stroke-width', 2);
+    });
+    if (o.endLabel) { const last = rows[rows.length - 1]; const s = o.series[0]; if (last) svg.append('text').attr('class', 'lbl').attr('text-anchor', 'end').attr('x', xs(last._x)).attr('y', ys(num(last[s.key])) - 10).text(o.endLabel(last)); }
+    const tip = d3.select(el).append('div').attr('class', 'tip').style('opacity', 0);
+    const cross = svg.append('line').attr('class', 'ref').attr('y1', m.t).attr('y2', H - m.b).style('opacity', 0);
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', Math.max(0, W - m.l - m.r)).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const r = rows.reduce((a, b) => (Math.abs(xs(b._x) - px) < Math.abs(xs(a._x) - px) ? b : a), rows[0]);
+        if (!r) return;
+        cross.attr('x1', xs(r._x)).attr('x2', xs(r._x)).style('opacity', 1);
+        tip.style('opacity', 1).html('');
+        tip.append('div').append('b').text(o.tipTitle(r));
+        o.series.forEach((s) => tip.append('div').text(`${s.label}: ${isNaN(num(r[s.key])) ? '—' : (o.tipFmt || o.yfmt || f0)(num(r[s.key]))}`));
+        const tw = tip.node().offsetWidth; const left = Math.min(Math.max(xs(r._x) + 12, 0), W - tw);
+        tip.style('left', `${xs(r._x) + 12 + tw > W ? xs(r._x) - tw - 12 : left}px`).style('top', '8px');
+      })
+      .on('pointerleave', () => { tip.style('opacity', 0); cross.style('opacity', 0); });
+  }
+
+  const usersTicks = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
+  const capX = () => { const h = dash.data('headline'); return h.status === 'ok' && h.data[0] ? h.data[0].max_running : null; };
+  const capLabel = () => `cap ≈ ${capX()} at once`;
+
+  dash.draw('c-speed', (el) => lineChart(el, 'users', {
+    x: 'users', xlog: true, xticks: usersTicks, aria: 'Line chart: tokens per second each person sees, by number of simultaneous users',
+    series: [{ key: 'per_user_tok_s_p50', label: 'Typical person' }, { key: 'per_user_tok_s_p90_slowest', label: 'Slowest 10%' }],
+    tipTitle: (r) => `${r.users} users`, tipFmt: (v) => `${f0(v)} tok/s`, refX: capX(), refLabel: capLabel(),
+  }));
+  dash.draw('c-total', (el) => lineChart(el, 'users', {
+    x: 'users', xlog: true, xticks: usersTicks, left: 56, aria: 'Line chart: total tokens per second of the server, by number of simultaneous users',
+    series: [{ key: 'total_output_tok_s', label: 'Total output' }],
+    tipTitle: (r) => `${r.users} users`, tipFmt: (v) => `${f0(v)} tok/s`, refX: capX(), refLabel: capLabel(),
+    endLabel: (r) => `${f0(+r.total_output_tok_s)} tok/s`,
+  }));
+  dash.draw('c-ttft', (el) => lineChart(el, 'users', {
+    x: 'users', xlog: true, xticks: usersTicks, ylog: true, yfmt: (v) => (v < 1 ? `${f0(v * 1000)}ms` : `${d3.format('~g')(v)}s`),
+    aria: 'Line chart: seconds until the answer starts, by number of simultaneous users, log scale',
+    series: [{ key: 'ttft_s_p50', label: 'Typical' }, { key: 'ttft_s_p90', label: 'Slowest 10%' }],
+    tipTitle: (r) => `${r.users} users`, tipFmt: secs, refX: capX(), refLabel: capLabel(),
+  }));
+
+  dash.draw('c-timeline', (el) => {
+    const d = dash.data('timeline');
+    if (d.status !== 'ok') { el.innerHTML = d.status === 'error' ? '<p class="err">This chart could not load its data.</p>' : ''; return; }
+    const rows = d.data.filter((r) => String(r.phase).startsWith('users')).map((r) => ({ ...r, phase: String(r.phase) }));
+    if (!rows.length) { el.textContent = 'No samples.'; return; }
+    const t0 = +rows[0].seconds; rows.forEach((r) => { r.min = (+r.seconds - t0) / 60; });
+    lineChart(el, { status: 'ok', data: rows }, {
+      x: 'min', left: 44, dots: false, xfmt: (v) => `${f0(v)} min`, aria: 'Line chart over time: requests being processed and requests waiting during the users test',
+      series: [{ key: 'running', label: 'Being processed' }, { key: 'waiting', label: 'Waiting in line' }],
+      tipTitle: (r) => `${r.phase.replace('users c=', '')} users, ${f1(r.min)} min in`, tipFmt: f0,
+    });
+  });
+
+  dash.draw('c-ctx-ttft', (el) => lineChart(el, 'context', {
+    x: 'prompt_tokens', xlog: true, ylog: true, xfmt: tokFmt, xticks: [1024, 8192, 32768, 131072, 262144, 524288, 1000000],
+    yfmt: (v) => (v < 1 ? `${f0(v * 1000)}ms` : `${d3.format('~g')(v)}s`), aria: 'Line chart: seconds until the answer starts by prompt length, log scales',
+    series: [{ key: 'ttft_s_p50', label: 'Start after' }], tipTitle: (r) => `${tokFmt(+r.prompt_tokens)}-token prompt`, tipFmt: secs,
+    endLabel: (r) => secs(+r.ttft_s_p50),
+  }));
+  dash.draw('c-ctx-speed', (el) => lineChart(el, 'context', {
+    x: 'prompt_tokens', xlog: true, xfmt: tokFmt, xticks: [1024, 8192, 32768, 131072, 262144, 524288, 1000000],
+    aria: 'Line chart: writing speed in tokens per second by prompt length',
+    series: [{ key: 'per_user_tok_s_p50', label: 'Writing speed' }], tipTitle: (r) => `${tokFmt(+r.prompt_tokens)}-token prompt`, tipFmt: (v) => `${f0(v)} tok/s`,
+  }));
+  dash.draw('c-ld-speed', (el) => lineChart(el, 'longdocs', {
+    x: 'users', xlog: true, xticks: [1, 4, 16, 32, 64, 128], aria: 'Line chart: tokens per second each person sees with 32K-token prompts, by users',
+    series: [{ key: 'per_user_tok_s_p50', label: 'Typical person' }], tipTitle: (r) => `${r.users} users, 32K prompts`, tipFmt: (v) => `${f0(v)} tok/s`,
+  }));
+  dash.draw('c-ld-ttft', (el) => lineChart(el, 'longdocs', {
+    x: 'users', xlog: true, xticks: [1, 4, 16, 32, 64, 128], ylog: true, yfmt: (v) => (v < 1 ? `${f0(v * 1000)}ms` : `${d3.format('~g')(v)}s`),
+    aria: 'Line chart: seconds until the answer starts with 32K-token prompts, by users, log scale',
+    series: [{ key: 'ttft_s_p50', label: 'Typical' }, { key: 'ttft_s_p90', label: 'Slowest 10%' }], tipTitle: (r) => `${r.users} users, 32K prompts`, tipFmt: secs,
+  }));
+
+  dash.draw('tbl', (tb) => {
+    const d = dash.data('users');
+    tb.replaceChildren();
+    if (d.status !== 'ok') return;
+    const cols = ['users', 'completed', 'failed', 'per_user_tok_s_p50', 'total_output_tok_s', 'ttft_s_p50', 'ttft_s_p90', 'e2e_s_p50', 'peak_running', 'peak_waiting', 'peak_kv_cache_pct', 'peak_gpu_power_w'];
+    d.data.slice().sort((a, b) => +a.users - +b.users).forEach((r) => {
+      const tr = document.createElement('tr');
+      cols.forEach((c) => { const td = document.createElement('td'); td.textContent = r[c] ?? ''; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+  });
+}
+</script>
