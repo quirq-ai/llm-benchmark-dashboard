@@ -73,7 +73,7 @@
         <div class="chart" data-draw="c-timeline" data-source="timeline"></div>
         <div class="key"><span><i style="background:var(--s1)"></i>Being processed</span><span><i style="background:var(--s2)"></i>Waiting in line</span></div></div>
     </div>
-    <p class="muted" style="margin-top:var(--cds-gap-sm)">Why the cap: this model mixes two kinds of attention, so vLLM cuts its cache into 2,176-token blocks and every request takes at least one block in each of 7 cache groups, however short it is. The cache fills with reserved blocks long before it fills with text.</p>
+    <p class="muted" style="margin-top:var(--cds-gap-sm)">Why the cap: this model mixes two kinds of attention, so vLLM cuts its cache into 2,176-token blocks and the cache holds 1,019 of them. At the cap, 39 short chats (about 19K tokens of text) fill 99.6% of a cache that can hold 1M-token prompts, so each request reserves about 26 blocks however short it is. The cache fills with reserved blocks long before it fills with text.</p>
   </section>
 
   <section id="context">
