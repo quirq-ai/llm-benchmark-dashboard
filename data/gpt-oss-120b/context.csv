@@ -1,0 +1,5 @@
+prompt_tokens,model,completed,failed,duration_s,requests_per_s,total_output_tok_s,per_user_tok_s_p50,per_user_tok_s_p90_slowest,ttft_s_p50,ttft_s_p90,ttft_s_p99,tpot_ms_p50,tpot_ms_p90,e2e_s_p50,e2e_s_p90,avg_input_tok,avg_output_tok,spec_accept_len,peak_running,peak_waiting,peak_kv_cache_pct,peak_gpu_power_w,prefill_tok_s
+1024,gpt-oss-120b,3,0,4.4,0.69,176.5,183.7,183.7,0.062,0.065,0.065,5.44,5.44,1.45,1.45,1024,256,0,1,0,0.4,317,16516
+8192,gpt-oss-120b,3,0,5.4,0.56,142.8,176.3,175.8,0.345,0.348,0.349,5.67,5.69,1.79,1.8,8192,256,0,1,0,2.2,381,23745
+32768,gpt-oss-120b,3,0,10.0,0.3,76.5,158.0,156.4,1.727,1.73,1.731,6.33,6.4,3.34,3.35,32768,256,0,1,0,12.8,572,18974
+130816,gpt-oss-120b,3,0,44.7,0.07,17.2,112.5,112.5,12.661,12.682,12.687,8.89,8.89,14.93,14.95,130816,256,0,1,0,38.1,605,10332
