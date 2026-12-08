@@ -21,18 +21,21 @@ weights and targets, so any view can be shared.
 
 ## Current board
 
-| | Qwen4-35B-A3B (BF16) | gpt-oss-120b (MXFP4) |
-|---|---|---|
-| Speed for one user | 195 tokens/s | 184 tokens/s |
-| First token, one user | 39 ms | 42 ms |
-| Peak total output | 1,517 tokens/s | 4,483 tokens/s |
-| 32K-token documents at once | 24 | 11 |
-| Longest prompt | 1M tokens | 131K tokens |
-| Failed requests | 0 of 3,630 | 0 of 3,624 |
+Eight models, ten runs, 94,635 requests, and 16,000 graded MMLU-Pro answers (8 Dec 2026).
 
-With the default (balanced) weights Qwen4 ranks first (88 vs 85). For voice and batch
-throughput, gpt-oss-120b ranks first. Scripts, serving configs and raw `vllm bench serve`
-output are in [quirq-gates/llm-server-rtx-pro-6000](https://github.com/quirq-gates/llm-server-rtx-pro-6000).
+| Model | Balanced score | MMLU-Pro |
+|---|---|---|
+| gpt-oss-20b (MXFP4) | 88 | 69.5% |
+| Qwen3.5-4B (BF16) | 83 | 76.1% |
+| PhoneLLM Mini Alpha 2 (FP8) | 82 | 60.8% |
+| Qwen3.6-35B-A3B (FP8) | 80 | 85.9% |
+| Qwen3.5-9B (BF16) | 71 | 81.3% |
+| Qwen4-35B-A3B (BF16) | 70 | 81.6% |
+| Gemma-4-26B-A4B (BF16) | 68 | 83.6% |
+| gpt-oss-120b (MXFP4) | 65 | 77.2% |
+
+gpt-oss-20b ranks first for every preset. Scripts, serving configs, raw `vllm bench serve` output
+and every MMLU-Pro reply are in [quirq-gates/llm-server-rtx-pro-6000](https://github.com/quirq-gates/llm-server-rtx-pro-6000).
 
 ## How scores work
 
