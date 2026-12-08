@@ -1,0 +1,31 @@
+{
+  "eval_id": "qwen4-35b-a3b__mmlu-pro__20261208-130341",
+  "benchmark": "mmlu-pro",
+  "name": "MMLU-Pro",
+  "date": "2026-12-08T13:13:51Z",
+  "model_id": "qwen4-35b-a3b",
+  "sample": "2,000 of 12,032 test questions, stratified by subject, seed 20261208",
+  "questions": 2000,
+  "correct": 1632,
+  "accuracy": 0.816,
+  "ci95": [
+    0.7984,
+    0.8324
+  ],
+  "unparsed": 0,
+  "errors": 0,
+  "truncated": 4,
+  "output_tokens_mean": 646.7,
+  "output_tokens_total": 1293329,
+  "wall_seconds": 610.3,
+  "max_tokens": 8192,
+  "concurrency": 256,
+  "settings": [
+    "Thinking off (reasoning_effort none)",
+    "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
+    "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
+    "Same vLLM server settings as the speed runs (vllm/vllm-openai:qwen4)"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/6ef824735a8fb4c40ca5b1910c906d8e66222afb/benchmarks/quality/results/qwen4-35b-a3b/mmlu-pro__20261208-130341/answers.jsonl",
+  "results": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/6ef824735a8fb4c40ca5b1910c906d8e66222afb/benchmarks/quality/results/qwen4-35b-a3b/mmlu-pro__20261208-130341"
+}
