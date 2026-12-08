@@ -1,0 +1,30 @@
+{
+  "run_id": "gemma-4-26b-a4b__20261208-054736",
+  "date": "2026-12-08T05:47:36Z",
+  "model": {
+    "id": "gemma-4-26b-a4b",
+    "name": "Gemma-4-26B-A4B",
+    "org": "Google",
+    "hf": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+    "size": "25.2B total, 3.8B active (MoE)",
+    "precision": "BF16",
+    "license": "Apache-2.0",
+    "max_context": 262144
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Thinking off (enable_thinking false); instruction-tuned (-it) checkpoint",
+    "262,144-token context; text only (--language-model-only)",
+    "gpu-memory-utilization 0.90; cache about 822K tokens",
+    "Up to 2,048 requests at once (max-num-seqs); no speculative decoding",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 261,888 tokens (the model's limit)"
+  ],
+  "tests": "users 1-2048, context 1K-262K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/fe99a55ee246051fa69f2e66504c26e8537a9cc5/benchmarks/perf/results/gemma-4-26b-a4b/20261208-054736",
+  "notes": {
+    "capacity": "Works on at most about 507 requests at once: at 512 users the 822K-token cache is full, so the median wait for the first token jumps from 0.19 s at 256 users to 3.6 s at 512, 29 s at 1,024 and 75 s at 2,048. Total output levels off near 4,300 tokens/s. Each person's speed falls from 135 tokens/s alone to 18 at 256 users, then stays near 15.",
+    "context": "Writing speed falls from 131 to 86 tokens/s as the prompt grows to 262K tokens. Prompt reading slows sharply, from about 24,000 tokens/s at 8K to 3,700 at 262K, so the first token takes 71 s at 262K.",
+    "longdocs": "The cache fits 27 such requests at once; past that the rest wait, total output stays near 204 tokens/s and each person gets about 8 tokens/s."
+  }
+}
