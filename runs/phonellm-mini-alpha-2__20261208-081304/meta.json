@@ -6,7 +6,7 @@
     "name": "PhoneLLM Mini Alpha 2",
     "org": "pipecat-ai",
     "hf": "https://huggingface.co/pipecat-ai/phonellm-mini-alpha-2-fp8",
-    "size": "30B total, 3B active (MoE; Nemotron-H hybrid: 23 Mamba + 6 attention layers; fine-tune of Nemotron 3 Nano 30B-A3B)",
+    "size": "30B total, 3B active (Mamba-attention hybrid MoE)",
     "precision": "FP8 (ModelOpt)",
     "license": "BSD-2-Clause (base model under the NVIDIA Nemotron Open Model License)",
     "max_context": 262144
@@ -14,6 +14,7 @@
   "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
   "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
   "settings": [
+    "Fine-tune of NVIDIA Nemotron 3 Nano 30B-A3B (Nemotron-H: 23 Mamba, 23 MoE and 6 attention layers) for phone voice agents",
     "Thinking off (the bundled chat template's default; trained without reasoning)",
     "262,144-token context",
     "KV cache in bfloat16 (--kv-cache-dtype bfloat16, as the model card advises); Mamba state in float32; async scheduling",
