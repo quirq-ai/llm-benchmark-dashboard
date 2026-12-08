@@ -75,7 +75,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const evals = loadEvals(join(root, 'evals'), runs);
   writeFileSync(join(dist, 'data', 'runs.json'), JSON.stringify({ built: new Date().toISOString(), runs }));
   writeFileSync(join(dist, 'data', 'evals.json'), JSON.stringify({ evals }));
-  for (const f of readdirSync(join(root, 'src'))) cpSync(join(root, 'src', f), join(dist, f));
+  for (const f of readdirSync(join(root, 'src'))) cpSync(join(root, 'src', f), join(dist, f), { recursive: true });
   cpSync(join(root, 'vendor'), join(dist, 'vendor'), { recursive: true });
   cpSync(join(root, 'runs'), join(dist, 'runs'), { recursive: true });
   if (existsSync(join(root, 'evals'))) cpSync(join(root, 'evals'), join(dist, 'evals'), { recursive: true });

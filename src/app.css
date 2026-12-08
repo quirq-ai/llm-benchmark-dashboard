@@ -55,8 +55,8 @@ button { font: inherit; color: inherit; }
 .top .wrap { display: flex; align-items: center; gap: 18px; height: 56px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.01em; color: var(--fg); white-space: nowrap; }
 .brand:hover { text-decoration: none; }
-.brand .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--fg); display: grid; place-items: center; }
-.brand .logo svg { width: 16px; height: 16px; }
+.brand .wordmark { height: 26px; width: auto; display: block; margin-top: 6px; } /* quirq wordmark; descenders sit below the baseline */
+.brand .name { font-size: 19px; font-weight: 600; letter-spacing: -.02em; padding-left: 9px; border-left: 1px solid var(--line); line-height: 22px; }
 .nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; }
 .nav a { color: var(--fg-2); padding: 7px 12px; border-radius: 8px; font-size: 14px; white-space: nowrap; }
 .nav a:hover { background: var(--panel-2); text-decoration: none; color: var(--fg); }
@@ -65,7 +65,7 @@ button { font: inherit; color: inherit; }
 .iconbtn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer; flex: none; }
 .iconbtn:hover { background: var(--panel-2); }
 .iconbtn svg { width: 16px; height: 16px; }
-@media (max-width: 720px) { .top .gpu { display: none; } .brand .name { display: none; } }
+@media (max-width: 720px) { .top .gpu { display: none; } .brand .name { font-size: 17px; } }
 
 main { padding: 28px 0 64px; }
 h1 { font-size: clamp(26px, 3.6vw, 38px); line-height: 1.12; letter-spacing: -.02em; margin: 0 0 8px; font-weight: 700; text-wrap: balance; }

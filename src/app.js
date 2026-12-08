@@ -1,4 +1,4 @@
-// Serving leaderboard: every benchmark run, scored and ranked, with model, compare, runs
+// bench (quirq): every benchmark run, scored and ranked, with model, compare, runs
 // and method pages. Plain ES module + d3 (global). Routes live in the URL hash.
 import { CATEGORIES, METRICS, PRESETS, scoreRuns, leaderboard, requestCount } from './scoring.js';
 

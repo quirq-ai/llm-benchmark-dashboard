@@ -1,4 +1,4 @@
-// Scoring for the serving leaderboard. Pure functions, no DOM: the page imports this
+// Scoring for bench, the quirq serving leaderboard. Pure functions, no DOM: the page imports this
 // module, and `node --test` checks it.
 //
 // How a run is scored

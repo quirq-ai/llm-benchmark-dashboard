@@ -1,4 +1,6 @@
-# LLM serving leaderboard
+# bench
+
+bench by [quirq](https://quirq.ai): an LLM serving and quality leaderboard.
 
 An interactive leaderboard of open-weight models served with
 [vLLM](https://github.com/vllm-project/vllm) on one NVIDIA RTX PRO 6000 Blackwell (96 GB).
