@@ -127,7 +127,30 @@ function scatter(el, rows, xc, yc) {
   const g = svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r) => `translate(${xs(r.best.catScores[xc.id])},${ys(r.best.catScores[yc.id])})`).style('cursor', 'pointer')
     .on('click', (_, r) => { location.hash = `#/model/${r.best.run.meta.model.id}`; });
   g.append('circle').attr('r', 8).style('fill', (r) => colorOf(r.best.run.meta.model.id)).style('stroke', 'var(--panel)').attr('stroke-width', 2);
-  g.append('text').attr('class', 'lbl').attr('x', (r) => (xs(r.best.catScores[xc.id]) > W - 140 ? -12 : 12)).attr('text-anchor', (r) => (xs(r.best.catScores[xc.id]) > W - 140 ? 'end' : 'start')).attr('dy', '0.32em').text((r) => r.best.run.meta.model.name);
+  // place each label beside its dot, trying right/left and small vertical shifts so labels never overlap
+  // each other or another dot; the first free spot wins (dots near the top are placed first)
+  const pts = rows.map((r) => ({ r, x: xs(r.best.catScores[xc.id]), y: ys(r.best.catScores[yc.id]), w: r.best.run.meta.model.name.length * 6.8 + 4 }));
+  const boxes = pts.map((p) => ({ x0: p.x - 9, x1: p.x + 9, y0: p.y - 9, y1: p.y + 9 }));
+  const hit = (b) => b.x0 < m.l || b.x1 > W - 2 || b.y0 < 0 || b.y1 > H - m.b + 6 || boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  const place = new Map();
+  for (const p of [...pts].sort((a, b) => a.y - b.y)) {
+    let best = null;
+    for (const dy of [0, -15, 15, -30, 30, -45, 45]) {
+      for (const side of p.x > W - 140 ? [-1, 1] : [1, -1]) {
+        const x0 = side > 0 ? p.x + 12 : p.x - 12 - p.w;
+        const b = { x0, x1: x0 + p.w, y0: p.y + dy - 7, y1: p.y + dy + 7 };
+        if (!hit(b)) { best = { side, dy, b }; break; }
+      }
+      if (best) break;
+    }
+    best ||= { side: p.x > W - 140 ? -1 : 1, dy: 0, b: null };
+    if (best.b) boxes.push(best.b);
+    place.set(p.r, best);
+  }
+  g.append('line').attr('class', 'lead').attr('x1', 0).attr('y1', 0).attr('x2', (r) => place.get(r).side * 10).attr('y2', (r) => place.get(r).dy)
+    .style('stroke', 'var(--fg-3)').style('stroke-width', 1).style('display', (r) => (place.get(r).dy ? null : 'none'));
+  g.append('text').attr('class', 'lbl').attr('x', (r) => place.get(r).side * 12).attr('y', (r) => place.get(r).dy).attr('text-anchor', (r) => (place.get(r).side > 0 ? 'start' : 'end')).attr('dy', '0.32em').text((r) => r.best.run.meta.model.name);
+  g.selectAll('circle').raise();
   g.append('title').text((r) => `${r.best.run.meta.model.name}: ${xc.name} ${f0(r.best.catScores[xc.id])}, ${yc.name} ${f0(r.best.catScores[yc.id])}`);
 }
 

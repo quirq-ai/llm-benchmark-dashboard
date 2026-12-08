@@ -1,0 +1,30 @@
+{
+  "run_id": "gpt-oss-20b__20261208-050209",
+  "date": "2026-12-08T05:02:09Z",
+  "model": {
+    "id": "gpt-oss-20b",
+    "name": "gpt-oss-20b",
+    "org": "OpenAI",
+    "hf": "https://huggingface.co/openai/gpt-oss-20b",
+    "size": "21B total, 3.6B active (MoE)",
+    "precision": "MXFP4",
+    "license": "Apache-2.0",
+    "max_context": 131072
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Reasoning effort low (it cannot be turned off)",
+    "131,072-token context",
+    "gpu-memory-utilization 0.90; cache about 2.4M tokens",
+    "Up to 2,048 requests at once (max-num-seqs); no speculative decoding",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 130,816 tokens (the model's limit)"
+  ],
+  "tests": "users 1-2048, context 1K-131K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/bfe856da4214b7e3baae7d4579ed773b79df353a/benchmarks/perf/results/gpt-oss-20b/20261208-050209",
+  "notes": {
+    "capacity": "No cap within this test: at 2,048 users 2,014 requests ran at once with the cache at most 33% full, and total output reached 13,249 tokens/s. Requests still waited to start (median first token 2.5 s at 1,024 users, 7.6 s at 2,048), most likely because vLLM reads at most 8,192 prompt tokens per step. Each person's speed falls from 255 tokens/s alone to 31 at 512 users and 9 at 2,048.",
+    "context": "Writing speed falls from 252 to 163 tokens/s as the prompt grows to 131K tokens, where the first token takes 8.3 s. Prompt reading is fastest at 8K tokens (about 35,600 tokens/s).",
+    "longdocs": "At most 81 such requests ran at once, with the cache full; past that the rest wait, total output levels off near 365 tokens/s and each person gets about 5 tokens/s."
+  }
+}
