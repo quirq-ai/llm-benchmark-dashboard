@@ -1,51 +1,98 @@
-# LLM serving benchmark dashboard
+# LLM serving leaderboard
 
-A static dashboard comparing the speed, latency and capacity of **Qwen4-35B-A3B** (BF16) and
-**gpt-oss-120b** (MXFP4), each served with [vLLM](https://github.com/vllm-project/vllm) on one
-NVIDIA RTX PRO 6000 Blackwell (96 GB). Live: https://llm-benchmark-dashboard-roan.vercel.app/
+An interactive leaderboard of open-weight models served with
+[vLLM](https://github.com/vllm-project/vllm) on one NVIDIA RTX PRO 6000 Blackwell (96 GB).
+Every benchmark run is stored in this repo and scored against the best result on the board.
+Live: https://llm-benchmark-dashboard-roan.vercel.app/
 
-| | Qwen4-35B-A3B | gpt-oss-120b |
+| Page | What it shows |
+|---|---|
+| Leaderboard `#/` | Models ranked by overall score or by one category, with a use-case preset (balanced, voice & live chat, support with documents, long-context analysis, batch throughput), adjustable weights and targets, and a scatter of any two categories |
+| Model `#/model/<id>` | Score breakdown per metric, run details and settings, and eight charts from the run |
+| Compare `#/compare/<a>/<b>` | Two models side by side: every metric with the winner and the gap, and six overlaid charts |
+| Runs `#/runs` | Every stored run, sortable, with links to its CSVs and raw results |
+| How it works `#/method` | The three tests, an interactive "follow one request" view, the scoring formulas, and a worked example per metric |
+
+Every term with an ⓘ explains itself on hover or tap. The URL holds the page, preset, category,
+weights and targets, so any view can be shared.
+
+## Current board
+
+| | Qwen4-35B-A3B (BF16) | gpt-oss-120b (MXFP4) |
 |---|---|---|
-| Speed for one user | ~195 tokens/s | ~184 tokens/s |
-| First token, one user | ~39 ms | ~42 ms |
-| Requests processed at once, short chats | 39 (the rest queue) | no cap reached (511 at 512 users) |
-| Total output, highest measured | ~1,517 tokens/s | ~4,483 tokens/s (512 users) |
-| Requests at once, 32K-token prompts | 24 | 11 |
-| Longest prompt / first token | 1M tokens / 54 s | 131K tokens / 12.7 s |
+| Speed for one user | 195 tokens/s | 184 tokens/s |
+| First token, one user | 39 ms | 42 ms |
+| Peak total output | 1,517 tokens/s | 4,483 tokens/s |
+| 32K-token documents at once | 24 | 11 |
+| Longest prompt | 1M tokens | 131K tokens |
 | Failed requests | 0 of 3,630 | 0 of 3,624 |
 
-The benchmark scripts, serving configs and raw `vllm bench serve` results are in
-[quirq-gates/llm-server-rtx-pro-6000](https://github.com/quirq-gates/llm-server-rtx-pro-6000).
-This repo holds only the page and the summary CSVs it draws, one folder per model.
+With the default (balanced) weights Qwen4 ranks first (88 vs 85). For voice and batch
+throughput, gpt-oss-120b ranks first. Scripts, serving configs and raw `vllm bench serve`
+output are in [quirq-gates/llm-server-rtx-pro-6000](https://github.com/quirq-gates/llm-server-rtx-pro-6000).
+
+## How scores work
+
+Scoring lives in `src/scoring.js`, which has no DOM code and is tested by `npm test`.
+
+1. Eight metrics are read from each run's summary CSVs. They fall into four categories:
+   responsiveness, capacity, long documents and long context.
+2. Each metric gets a score from 0 to 100 relative to the best run on the board:
+   - higher is better: `value / best`
+   - lower is better: `best / value`
+   - count-like metrics (users, prompt length): `log2(1+value) / log2(1+best)`
+3. A category score is the mean of its metrics.
+4. The overall score is the weighted mean of the category scores × the share of requests that
+   succeeded.
+
+Each model is ranked by its best run. Scores are relative, so adding a better run lowers
+everyone else's.
+
+## Run store
+
+```
+runs/<model-id>__<YYYYMMDD-HHMMSS>/
+  meta.json       model, hardware, engine, settings, source link, notes for the charts
+  users.csv       analyze.py output (summary/)
+  context.csv
+  longdocs.csv
+  timeline.csv
+```
+
+### Add a run
+
+1. Run `benchmarks/perf/run_perf.sh` and then `analyze.py` from the benchmark repo.
+2. Create `runs/<model-id>__<timestamp>/` and copy the four `summary/*.csv` files into it.
+3. Copy a `meta.json` from another run and edit it. `run_id` must equal the folder name, and
+   `model.id` groups runs of the same model.
+4. Run `npm run build`. The build validates every `meta.json` and fails on a missing field.
+
+The board, the ranks and the charts update by themselves; no page code changes.
 
 ## Run locally
 
 ```bash
-npm run build     # writes dist/
+npm test          # scoring tests
+npm run build     # validates runs/, writes dist/ (dist/data/runs.json + the page)
 npm run dev       # builds, then serves dist/ on http://localhost:3000
 ```
 
-No dependencies: Node 18+ and a browser. d3 7.9.0 is vendored in `vendor/`.
-
-## Layout
+There are no dependencies: you need Node 18+ and a browser. d3 7.9.0 is vendored in `vendor/`.
+All paths are relative, so `dist/` works under any URL prefix.
 
 ```
-src/page.html      the dashboard markup, styles and chart code
-src/dash-shim.js   loads every model's CSVs, keeps the selected model in the URL (#model=...),
-                   and runs each chart when data arrives, on resize and on model change
-src/shell.html     the HTML document and theme the page is placed into
-data/<model>/*.csv summary results per model (users, context, longdocs, timeline)
-build.mjs          builds dist/ with relative paths only, so it works under any URL prefix
+src/index.html   page shell
+src/app.js       routing, pages, charts, explanations
+src/app.css      light and dark themes
+src/scoring.js   metrics, presets and scoring (pure functions)
+build.mjs        loads and validates runs/, writes dist/, serves it in dev
+test/            node --test
 ```
-
-To add a model, copy the `summary/` output of `analyze.py` from the benchmark repo to
-`data/<model-id>/`, add an entry to `MODELS` at the top of the script in `src/page.html`
-(id, name, and the notes written from that model's results), and rebuild.
 
 ## Deploy
 
-`vercel.json` sets the build to `npm run build` with output `dist/`. Import the repo as a Vercel
-project with no framework preset.
+`vercel.json` sets the build to `npm run build` with output `dist/`. Every push to `main`
+redeploys.
 
 ## Licence
 

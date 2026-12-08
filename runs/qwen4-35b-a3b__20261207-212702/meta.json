@@ -1,0 +1,30 @@
+{
+  "run_id": "qwen4-35b-a3b__20261207-212702",
+  "date": "2026-12-07T21:27:02Z",
+  "model": {
+    "id": "qwen4-35b-a3b",
+    "name": "Qwen4-35B-A3B",
+    "org": "Qwen",
+    "hf": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+    "size": "35B total, 3B active (MoE), plus 20B n-gram embedding",
+    "precision": "BF16",
+    "license": "Apache-2.0",
+    "max_context": 1048576
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM (vllm/vllm-openai:qwen4, early Qwen4 support build)",
+  "settings": [
+    "Thinking off (reasoning_effort none)",
+    "1,048,576-token context",
+    "NVFP4 KV cache; 2,176-token cache blocks, 1,019 blocks (about 2.06M tokens)",
+    "MTP speculative decoding, 3 drafted tokens",
+    "n-gram embedding table (41 GB) kept in CPU RAM"
+  ],
+  "tests": "users 1-512, context 1K-1M, long documents 1-128",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/2815ff939ea3592f9803e24caa9ff50b2eb4530e/benchmarks/perf/results/qwen4-35b-a3b/20261207-212702",
+  "notes": {
+    "capacity": "Works on at most 39 requests at once and queues the rest. vLLM cuts this model's cache into 2,176-token blocks; 39 short chats (about 19K tokens of text) fill 99.6% of a cache that can hold 1M-token prompts, so each request reserves about 26 blocks however short it is.",
+    "context": "Writing speed jumps around between about 120 and 300 tokens/s because the prompts are random tokens: how many of the 3 drafted tokens the model keeps depends on how predictable the text is.",
+    "longdocs": "Long prompts need more cache blocks each, so the cap drops to 24 requests at once; past 16 users each person gets about 18 tokens/s and the line grows."
+  }
+}

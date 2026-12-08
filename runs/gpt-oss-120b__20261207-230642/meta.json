@@ -1,0 +1,30 @@
+{
+  "run_id": "gpt-oss-120b__20261207-230642",
+  "date": "2026-12-07T23:06:42Z",
+  "model": {
+    "id": "gpt-oss-120b",
+    "name": "gpt-oss-120b",
+    "org": "OpenAI",
+    "hf": "https://huggingface.co/openai/gpt-oss-120b",
+    "size": "117B total, 5.1B active (MoE)",
+    "precision": "MXFP4",
+    "license": "Apache-2.0",
+    "max_context": 131072
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Reasoning effort low (it cannot be turned off)",
+    "131,072-token context",
+    "gpu-memory-utilization 0.90; 64-token cache blocks, about 343K tokens",
+    "No speculative decoding",
+    "Prompt-length test stops at 130,816 tokens (the model's limit)"
+  ],
+  "tests": "users 1-512, context 1K-131K, long documents 1-128",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/2815ff939ea3592f9803e24caa9ff50b2eb4530e/benchmarks/perf/results/gpt-oss-120b/20261207-230642",
+  "notes": {
+    "capacity": "No cap within this test: with 64-token cache blocks a short chat holds only a handful, so at 512 users 511 requests ran at once with the cache at most 72% full. Each person's speed falls instead (14 tokens/s at 512 users). Some requests waited a moment to start, most likely because vLLM reads at most 8,192 prompt tokens per step.",
+    "context": "Writing speed falls steadily as the prompt grows, from 184 to 113 tokens/s; with no speculative decoding the line is smooth.",
+    "longdocs": "The cache holds about 343K tokens, so only 11 such requests fit at once; past that each person gets about 19 tokens/s and total output stays near 190 tokens/s."
+  }
+}
