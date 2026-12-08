@@ -8,6 +8,7 @@ Live: https://llm-benchmark-dashboard-roan.vercel.app/
 | Page | What it shows |
 |---|---|
 | Leaderboard `#/` | Models ranked by overall score or by one category, with a use-case preset (balanced, voice & live chat, support with documents, long-context analysis, batch throughput), adjustable weights and targets, and a scatter of any two categories |
+| Quality `#/quality` | MMLU-Pro accuracy per model with its 95% range, a speed-vs-quality scatter with the models no one beats on both, a subject-by-subject heatmap, and `#/quality/answers`: every question with each model's pick, filterable by subject, model and agreement |
 | Model `#/model/<id>` | Score breakdown per metric, run details and settings, and eight charts from the run |
 | Compare `#/compare/<a>/<b>` | Two models side by side: every metric with the winner and the gap, and six overlaid charts |
 | Runs `#/runs` | Every stored run, sortable, with links to its CSVs and raw results |
@@ -35,8 +36,9 @@ output are in [quirq-gates/llm-server-rtx-pro-6000](https://github.com/quirq-gat
 
 Scoring lives in `src/scoring.js`, which has no DOM code and is tested by `npm test`.
 
-1. Eight metrics are read from each run's summary CSVs. They fall into four categories:
-   responsiveness, capacity, long documents and long context.
+1. Eight metrics are read from each run's summary CSVs, plus MMLU-Pro accuracy from the model's
+   quality eval. They fall into five categories: responsiveness, capacity, long documents, long
+   context and quality.
 2. Each metric gets a score from 0 to 100 relative to the best run on the board:
    - higher is better: `value / best`
    - lower is better: `best / value`
@@ -45,6 +47,8 @@ Scoring lives in `src/scoring.js`, which has no DOM code and is tested by `npm t
 4. The overall score is the weighted mean of the category scores × the share of requests that
    succeeded.
 
+Quality is pending for a model until its eval finishes, and joins the overall score only once
+every model on the board has a result, so no model is lifted or sunk by being evaluated first.
 Each model is ranked by its best run. Scores are relative, so adding a better run lowers
 everyone else's.
 
@@ -58,6 +62,16 @@ runs/<model-id>__<YYYYMMDD-HHMMSS>/
   longdocs.csv
   timeline.csv
 ```
+
+```
+evals/<model-id>__mmlu-pro__<YYYYMMDD-HHMMSS>/
+  meta.json       accuracy, 95% range, tokens, settings, link to every reply in the benchmark repo
+  subjects.csv    accuracy per subject
+  answers.csv     question_id, pred, correct (1/0), tokens, finish
+evals/questions/mmlu-pro-sample2000.jsonl   the 2,000 questions (MMLU-Pro, MIT licence)
+```
+
+An eval belongs to a model (`model_id` must match a run's `model.id`); the latest one counts.
 
 ### Add a run
 
@@ -85,7 +99,7 @@ src/index.html   page shell
 src/app.js       routing, pages, charts, explanations
 src/app.css      light and dark themes
 src/scoring.js   metrics, presets and scoring (pure functions)
-build.mjs        loads and validates runs/, writes dist/, serves it in dev
+build.mjs        loads and validates runs/ and evals/, writes dist/, serves it in dev
 test/            node --test
 ```
 

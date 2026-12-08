@@ -4,7 +4,7 @@ import { CATEGORIES, METRICS, PRESETS, scoreRuns, leaderboard, requestCount } fr
 
 const app = document.getElementById('app');
 const pop = document.getElementById('pop');
-const D = { runs: [], color: new Map(), models: [] };
+const D = { runs: [], color: new Map(), models: [], evals: [] };
 const S = { preset: 'balanced', weights: { ...PRESETS[0].weights }, slo: { ...PRESETS[0].slo }, cat: 'overall', adjustOpen: false, sortRuns: 'date' };
 let redraw = () => {};
 
@@ -20,10 +20,14 @@ const fmt = (m, v) => {
   if (m.unit === 's') return secs(v);
   if (m.unit === 'tokens') return tokFmt(v);
   if (m.unit === 'tok/s') return `${f0(v)} tok/s`;
+  if (m.unit === '%') return `${f1(v)}%`;
   return f0(v);
 };
 const dateFmt = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const colorOf = (id) => D.color.get(id) || 'var(--fg-3)';
+const sc0 = (v) => (isNaN(v) ? '—' : f0(v));
+const accLevel = (a) => (a >= 85 ? 5 : a >= 75 ? 4 : a >= 65 ? 3 : a >= 50 ? 2 : a >= 35 ? 1 : 0);
+const pct = (x) => `${f1(100 * x)}%`;
 const heatLevel = (s) => (s >= 95 ? 5 : s >= 80 ? 4 : s >= 65 ? 3 : s >= 50 ? 2 : s >= 30 ? 1 : 0);
 const medal = (r) => (r <= 3 ? `<span class="medal ${['g', 's', 'b'][r - 1]}">${r}</span>` : r);
 const scored = () => scoreRuns(D.runs, { weights: S.weights, slo: S.slo });
@@ -35,6 +39,10 @@ const TERMS = {
   ttft: { t: 'Time to first token', d: 'From sending a request until the first token comes back. Includes any time waiting in line and reading the prompt. Voice needs well under a second.' },
   tps: { t: 'Tokens per second, per person', d: 'How fast one answer is written once it starts (1 ÷ median time between tokens). People read about 5–8 tokens/s and speak about 3.' },
   slo: { t: 'Targets for "users within target"', d: 'A step of the users test counts only if the median answer starts within the time target AND the typical person gets at least the speed target. The score is the largest such step.' },
+  pending: { t: 'Quality pending', d: 'This model\'s MMLU-Pro eval has not finished yet. Quality joins the overall score once every model on the board has a result, so no model is lifted or sunk by being evaluated first.' },
+  ci: { t: '95% range', d: 'With 2,000 questions an accuracy is known to within about ±2 points. If two models\' ranges overlap, the sample cannot tell them apart with confidence (Wilson interval).' },
+  tpa: { t: 'Tokens per answer', d: 'Mean tokens the model wrote per question, including its step-by-step working. More tokens means more time and cost per answer.' },
+  frontier: { t: 'Not beaten on both', d: 'A model is on the frontier if no other model is both faster (higher serving score) and more accurate. Every other model has someone better on both axes.' },
   p90: { t: 'Slowest 10%', d: 'The 90th percentile: one request in ten was this slow or slower.' },
 };
 for (const m of METRICS) TERMS[m.id] = { t: m.name, d: m.what, f: m.better === 'low' ? 'score = best ÷ value × 100' : m.scale === 'log' ? 'score = log₂(1+value) ÷ log₂(1+best) × 100' : 'score = value ÷ best × 100' };
@@ -112,46 +120,61 @@ function lineChart(el, o) {
     .on('pointerleave', () => { tip.style('opacity', 0); cross.style('opacity', 0); });
 }
 
-function scatter(el, rows, xc, yc) {
-  const W = el.clientWidth || 320, H = 300, m = { t: 16, r: 24, b: 40, l: 48 };
-  const xs = d3.scaleLinear().domain([0, 105]).range([m.l, W - m.r]);
-  const ys = d3.scaleLinear().domain([0, 105]).range([H - m.b, m.t]);
-  const svg = d3.select(el).html('').append('svg').attr('role', 'img').attr('aria-label', `Scatter: ${xc.name} score against ${yc.name} score for each model`);
+// Labelled scatter. pts: [{ id, name, x, y, lo?, hi?, title, dim? }]; o: { aria, xlab, ylab, xdom, ydom, xticks, yticks, yfmt, frontier }
+function scatterPts(el, pts, o) {
+  const W = el.clientWidth || 320, H = o.height || 300, m = { t: 16, r: 24, b: 40, l: 48 };
+  const xs = d3.scaleLinear().domain(o.xdom || [0, 105]).range([m.l, W - m.r]);
+  const ys = d3.scaleLinear().domain(o.ydom || [0, 105]).range([H - m.b, m.t]);
+  const svg = d3.select(el).html('').append('svg').attr('role', 'img').attr('aria-label', o.aria);
   svg.style('height', `${H}px`);
-  const t = [0, 25, 50, 75, 100];
-  svg.append('g').attr('class', 'grid').selectAll('line').data(t).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', ys).attr('y2', ys);
-  svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(xs).tickValues(t).tickSizeOuter(0));
-  svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(ys).tickValues(t).tickSizeOuter(0)).call((g) => g.select('.domain').remove());
-  svg.append('text').attr('x', (m.l + W - m.r) / 2).attr('y', H - 6).attr('text-anchor', 'middle').text(`${xc.name} score →`);
-  svg.append('text').attr('transform', `translate(12,${(m.t + H - m.b) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text(`${yc.name} score →`);
-  const g = svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r) => `translate(${xs(r.best.catScores[xc.id])},${ys(r.best.catScores[yc.id])})`).style('cursor', 'pointer')
-    .on('click', (_, r) => { location.hash = `#/model/${r.best.run.meta.model.id}`; });
-  g.append('circle').attr('r', 8).style('fill', (r) => colorOf(r.best.run.meta.model.id)).style('stroke', 'var(--panel)').attr('stroke-width', 2);
+  const xt = o.xticks || [0, 25, 50, 75, 100], yt = o.yticks || [0, 25, 50, 75, 100];
+  svg.append('g').attr('class', 'grid').selectAll('line').data(yt).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', ys).attr('y2', ys);
+  svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(xs).tickValues(xt).tickSizeOuter(0));
+  svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(ys).tickValues(yt).tickFormat(o.yfmt || f0).tickSizeOuter(0)).call((g) => g.select('.domain').remove());
+  svg.append('text').attr('x', (m.l + W - m.r) / 2).attr('y', H - 6).attr('text-anchor', 'middle').text(o.xlab);
+  svg.append('text').attr('transform', `translate(12,${(m.t + H - m.b) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text(o.ylab);
+  if (o.frontier && o.frontier.length > 1) {
+    const f = [...o.frontier].sort((a, b) => b.x - a.x); // fastest first: a staircase down-left
+    svg.append('path').attr('fill', 'none').style('stroke', 'var(--fg-3)').attr('stroke-width', 1.5).style('stroke-dasharray', '4 4')
+      .attr('d', d3.line().curve(d3.curveStepAfter).x((p) => xs(p.x)).y((p) => ys(p.y))(f.slice().reverse()));
+  }
+  // 95% ranges as thin vertical whiskers behind the dots
+  svg.append('g').selectAll('line').data(pts.filter((p) => p.lo != null)).join('line').attr('x1', (p) => xs(p.x)).attr('x2', (p) => xs(p.x)).attr('y1', (p) => ys(p.lo)).attr('y2', (p) => ys(p.hi))
+    .style('stroke', (p) => colorOf(p.id)).attr('stroke-width', 2).style('opacity', 0.45);
+  const g = svg.append('g').selectAll('g').data(pts).join('g').attr('transform', (p) => `translate(${xs(p.x)},${ys(p.y)})`).style('cursor', 'pointer').style('opacity', (p) => (p.dim ? 0.6 : 1))
+    .on('click', (_, p) => { location.hash = `#/model/${p.id}`; });
+  g.append('circle').attr('r', 8).style('fill', (p) => colorOf(p.id)).style('stroke', 'var(--panel)').attr('stroke-width', 2);
   // place each label beside its dot, trying right/left and small vertical shifts so labels never overlap
   // each other or another dot; the first free spot wins (dots near the top are placed first)
-  const pts = rows.map((r) => ({ r, x: xs(r.best.catScores[xc.id]), y: ys(r.best.catScores[yc.id]), w: r.best.run.meta.model.name.length * 6.8 + 4 }));
-  const boxes = pts.map((p) => ({ x0: p.x - 9, x1: p.x + 9, y0: p.y - 9, y1: p.y + 9 }));
-  const hit = (b) => b.x0 < m.l || b.x1 > W - 2 || b.y0 < 0 || b.y1 > H - m.b + 6 || boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  const P = pts.map((p) => ({ p, x: xs(p.x), y: ys(p.y), w: p.name.length * 6.8 + 4 }));
+  const boxes = P.map((q) => ({ x0: q.x - 9, x1: q.x + 9, y0: q.y - 9, y1: q.y + 9 }));
+  const hit = (b) => b.x0 < m.l || b.x1 > W - 2 || b.y0 < 0 || b.y1 > H - m.b + 6 || boxes.some((q) => b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0);
   const place = new Map();
-  for (const p of [...pts].sort((a, b) => a.y - b.y)) {
+  for (const q of [...P].sort((a, b) => a.y - b.y)) {
     let best = null;
     for (const dy of [0, -15, 15, -30, 30, -45, 45]) {
-      for (const side of p.x > W - 140 ? [-1, 1] : [1, -1]) {
-        const x0 = side > 0 ? p.x + 12 : p.x - 12 - p.w;
-        const b = { x0, x1: x0 + p.w, y0: p.y + dy - 7, y1: p.y + dy + 7 };
+      for (const side of q.x > W - 140 ? [-1, 1] : [1, -1]) {
+        const x0 = side > 0 ? q.x + 12 : q.x - 12 - q.w;
+        const b = { x0, x1: x0 + q.w, y0: q.y + dy - 7, y1: q.y + dy + 7 };
         if (!hit(b)) { best = { side, dy, b }; break; }
       }
       if (best) break;
     }
-    best ||= { side: p.x > W - 140 ? -1 : 1, dy: 0, b: null };
+    best ||= { side: q.x > W - 140 ? -1 : 1, dy: 0, b: null };
     if (best.b) boxes.push(best.b);
-    place.set(p.r, best);
+    place.set(q.p, best);
   }
-  g.append('line').attr('class', 'lead').attr('x1', 0).attr('y1', 0).attr('x2', (r) => place.get(r).side * 10).attr('y2', (r) => place.get(r).dy)
-    .style('stroke', 'var(--fg-3)').style('stroke-width', 1).style('display', (r) => (place.get(r).dy ? null : 'none'));
-  g.append('text').attr('class', 'lbl').attr('x', (r) => place.get(r).side * 12).attr('y', (r) => place.get(r).dy).attr('text-anchor', (r) => (place.get(r).side > 0 ? 'start' : 'end')).attr('dy', '0.32em').text((r) => r.best.run.meta.model.name);
+  g.append('line').attr('class', 'lead').attr('x1', 0).attr('y1', 0).attr('x2', (p) => place.get(p).side * 10).attr('y2', (p) => place.get(p).dy)
+    .style('stroke', 'var(--fg-3)').style('stroke-width', 1).style('display', (p) => (place.get(p).dy ? null : 'none'));
+  g.append('text').attr('class', 'lbl').attr('x', (p) => place.get(p).side * 12).attr('y', (p) => place.get(p).dy).attr('text-anchor', (p) => (place.get(p).side > 0 ? 'start' : 'end')).attr('dy', '0.32em').text((p) => p.name);
   g.selectAll('circle').raise();
-  g.append('title').text((r) => `${r.best.run.meta.model.name}: ${xc.name} ${f0(r.best.catScores[xc.id])}, ${yc.name} ${f0(r.best.catScores[yc.id])}`);
+  g.append('title').text((p) => p.title);
+}
+
+function scatter(el, rows, xc, yc) {
+  const pts = rows.map((r) => ({ id: r.best.run.meta.model.id, name: r.best.run.meta.model.name, x: r.best.catScores[xc.id], y: r.best.catScores[yc.id],
+    title: `${r.best.run.meta.model.name}: ${xc.name} ${f0(r.best.catScores[xc.id])}, ${yc.name} ${f0(r.best.catScores[yc.id])}` }));
+  scatterPts(el, pts, { aria: `Scatter: ${xc.name} score against ${yc.name} score for each model`, xlab: `${xc.name} score →`, ylab: `${yc.name} score →` });
 }
 
 // ---------- shared bits ----------
@@ -203,11 +226,12 @@ function pageBoard() {
   const body = rows.map((r) => {
     const b = r.best, id = b.run.meta.model.id;
     const cells = S.cat === 'overall'
-      ? CATEGORIES.map((c) => { const s = b.catScores[c.id]; return `<td class="r"><span class="heat h${heatLevel(s)}" data-info="${c.id}" data-extra="${esc(b.run.meta.model.name)}: ${f0(s)} (#${ranks[c.id].get(id)} of ${rows.length})">${f0(s)}<small>#${ranks[c.id].get(id)}</small></span></td>`; }).join('')
-      : metrics.map((m) => { const v = b.values[m.id], isBest = v === b.best[m.id]; return `<td class="r num">${fmt(m, v)} ${isBest ? '<span class="badge best">best</span>' : `<span class="badge">${f0(b.metricScores[m.id])}</span>`}</td>`; }).join('');
-    return `<tr class="click" data-model="${esc(id)}" tabindex="0"><td class="rank">${medal(r.rank)}</td><td>${modelCell(b.run.meta)}</td><td>${scoreCell(r.score, colorOf(id))}</td>${cells}<td class="r num">${r.runs.length}</td><td class="r small muted">${dateFmt(b.run.meta.date)}</td></tr>`;
+      ? CATEGORIES.map((c) => { const s = b.catScores[c.id]; if (isNaN(s)) return `<td class="r"><span class="heat pend" data-info="pending">…<small>pending</small></span></td>`; return `<td class="r"><span class="heat h${heatLevel(s)}" data-info="${c.id}" data-extra="${esc(b.run.meta.model.name)}: ${f0(s)} (#${ranks[c.id].get(id)} of ${rows.length})">${f0(s)}<small>#${ranks[c.id].get(id)}</small></span></td>`; }).join('')
+      : metrics.map((m) => { const v = b.values[m.id], isBest = v === b.best[m.id]; if (isNaN(v)) return `<td class="r small muted">pending ${info('pending')}</td>`; return `<td class="r num">${fmt(m, v)} ${isBest ? '<span class="badge best">best</span>' : `<span class="badge">${f0(b.metricScores[m.id])}</span>`}</td>`; }).join('');
+    return `<tr class="click" data-model="${esc(id)}" tabindex="0"><td class="rank">${medal(r.rank)}</td><td>${modelCell(b.run.meta)}</td><td>${scoreCell(r.score, colorOf(id))}</td>${cells}<td class="r num">${r.runs.length}</td></tr>`;
   }).join('');
   const sx = S.scx || 'resp', sy = S.scy || 'cap';
+  const qReady = sc[0]?.qualityReady, qDone = D.models.filter((m) => latestEval(m.id)).length;
   app.innerHTML = `
     <h1>Which open model serves best on one GPU?</h1>
     <p class="lede">Every benchmark run of open-weight models served with vLLM on one RTX PRO 6000, scored against the best result on the board. Pick what matters to you and the ranking updates.</p>
@@ -223,9 +247,9 @@ function pageBoard() {
         <button class="tab" role="tab" data-cat="overall" aria-selected="${S.cat === 'overall'}">Overall</button>
         ${CATEGORIES.map((c) => `<button class="tab" role="tab" data-cat="${c.id}" aria-selected="${S.cat === c.id}">${esc(c.name)}</button>`).join('')}
       </div>
-      <p class="small muted" style="margin:10px 0 12px">${S.cat === 'overall' ? `Ranked for <b>${esc(presetName())}</b>. Category cells show each score and its rank; hover for details.` : esc(cat.what)} Click a row for the model's full results.</p>
+      <p class="small muted" style="margin:10px 0 12px">${S.cat === 'overall' ? `Ranked for <b>${esc(presetName())}</b>. Category cells show each score and its rank; hover for details.${qReady ? '' : ` <b>Quality</b> is shown but not yet counted in the score: it joins once every model has been evaluated (${qDone} of ${D.models.length} so far).`}` : esc(cat.what)} Click a row for the model's full results.</p>
       <div class="tablewrap"><table>
-        <thead><tr><th class="rank">#</th><th>Model</th><th>Score ${info('score')}</th>${head}<th class="r">Runs ${info('runs')}</th><th class="r">Best run</th></tr></thead>
+        <thead><tr><th class="rank">#</th><th>Model</th><th>Score ${info('score')}</th>${head}<th class="r">Runs ${info('runs')}</th></tr></thead>
         <tbody>${body}</tbody></table></div>
     </section>
     <section class="section grid2">
@@ -236,9 +260,9 @@ function pageBoard() {
         <div class="chart" id="scatter"></div>
       </div>
       <div class="card">
-        <h2>What is measured</h2><p class="small muted">Three tests per run, each step with brand-new prompts so nothing comes from cache. Eight metrics feed four categories.</p>
+        <h2>What is measured</h2><p class="small muted">Three serving tests per run, each step with brand-new prompts so nothing comes from cache, plus one quality eval per model. Nine metrics feed five categories.</p>
         <div style="margin-top:12px">${CATEGORIES.map((c) => `<div style="padding:9px 0;border-bottom:1px solid var(--line)"><h3>${esc(c.name)} ${info(c.id)}</h3><p class="small muted">${METRICS.filter((m) => m.cat === c.id).map((m) => `${esc(m.name)} ${info(m.id)}`).join(' · ')}</p></div>`).join('')}</div>
-        <p class="small" style="margin-top:12px"><a href="#/method">How the tests and scores work →</a></p>
+        <p class="small" style="margin-top:12px"><a href="#/method">How the tests and scores work →</a> · <a href="#/quality">Quality results →</a></p>
       </div>
     </section>`;
   bindControls(pageBoard);
@@ -248,7 +272,7 @@ function pageBoard() {
     tr.addEventListener('click', (e) => { if (!e.target.closest('button')) go(); });
     tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   });
-  const drawSc = () => scatter(app.querySelector('#scatter'), rows, CATEGORIES.find((c) => c.id === (S.scx || 'resp')), CATEGORIES.find((c) => c.id === (S.scy || 'cap')));
+  const drawSc = () => scatter(app.querySelector('#scatter'), rows.filter((r) => !isNaN(r.best.catScores[S.scx || 'resp']) && !isNaN(r.best.catScores[S.scy || 'cap'])), CATEGORIES.find((c) => c.id === (S.scx || 'resp')), CATEGORIES.find((c) => c.id === (S.scy || 'cap')));
   app.querySelector('#scx').addEventListener('change', (e) => { S.scx = e.target.value; drawSc(); });
   app.querySelector('#scy').addEventListener('change', (e) => { S.scy = e.target.value; drawSc(); });
   drawSc();
@@ -300,14 +324,14 @@ function pageModel(id, runId) {
   const cur = mine.find((s) => s.run.meta.run_id === runId) || row.best;
   const meta = cur.run.meta, color = colorOf(id);
   const charts = detailCharts(cur.run, color);
-  const breakdown = CATEGORIES.map((c) => `<div class="cat"><div class="cathead"><h3>${esc(c.name)} ${info(c.id)}</h3><span><span class="badge">#${ranks[c.id].get(id)} of ${board.length}</span> <span class="n">${f0(cur.catScores[c.id])}</span></span></div>
+  const breakdown = CATEGORIES.map((c) => isNaN(cur.catScores[c.id]) ? `<div class="cat"><div class="cathead"><h3>${esc(c.name)} ${info(c.id)}</h3><span class="small muted">pending ${info('pending')}</span></div></div>` : `<div class="cat"><div class="cathead"><h3>${esc(c.name)} ${info(c.id)}</h3><span><span class="badge">#${ranks[c.id].get(id)} of ${board.length}</span> <span class="n">${f0(cur.catScores[c.id])}</span></span></div>
     ${METRICS.filter((m) => m.cat === c.id).map((m) => { const v = cur.values[m.id], b = cur.best[m.id]; return `<div class="mrow"><span class="nm">${esc(m.name)} ${info(m.id)}</span><span class="mbar" data-info="${m.id}" data-extra="${esc(`${fmt(m, v)} vs best ${fmt(m, b)} → ${f0(cur.metricScores[m.id])}`)}"><i style="width:${Math.min(100, cur.metricScores[m.id])}%;background:${color}"></i></span><span class="val">${fmt(m, v)}</span></div>`; }).join('')}</div>`).join('');
   app.innerHTML = `
     <a class="back" href="#/">← Leaderboard</a>
     <div class="mhead">
       <div><div class="title"><span class="dot" style="background:${color}"></span><h1 style="margin:0">${esc(meta.model.name)}</h1></div>
         <p class="muted" style="margin-top:6px">${esc(meta.model.org)} · ${esc(meta.model.size)} · ${esc(meta.model.precision)} · ${esc(meta.model.license)} · up to ${tokFmt(meta.model.max_context)} tokens</p>
-        <div class="chips">${CATEGORIES.map((c) => { const r = ranks[c.id].get(id); return `<span class="chip">${r === 1 ? '🏆 ' : ''}#${r} ${esc(c.name)}</span>`; }).join('')}</div></div>
+        <div class="chips">${CATEGORIES.filter((c) => !isNaN(cur.catScores[c.id])).map((c) => { const r = ranks[c.id].get(id); return `<span class="chip">${r === 1 ? '🏆 ' : ''}#${r} ${esc(c.name)}</span>`; }).join('')}</div></div>
       <div style="text-align:right"><div class="tiny">Overall · ${esc(presetName())} ${info('score')}</div><div class="big">${f0(cur.overall)}</div><div class="small muted">#${row.rank} of ${board.length} models</div></div>
     </div>
     ${mine.length > 1 ? `<div class="pills" style="margin-top:16px"><span class="label">Run</span>${mine.map((s) => `<a class="pill" href="#/model/${esc(id)}/${esc(s.run.meta.run_id)}" aria-pressed="${s === cur}">${dateFmt(s.run.meta.date)} · ${f0(s.overall)}</a>`).join('')}</div>` : ''}
@@ -326,6 +350,7 @@ function pageModel(id, runId) {
         <p class="small" style="margin-top:14px"><a href="${esc(meta.source)}">Raw results and logs ↗</a> · <a href="${esc(meta.model.hf)}">Model card ↗</a> · <a href="#/compare/${esc(id)}">Compare →</a></p>
       </div>
     </div>
+    ${qualitySection(id)}
     ${charts.html}`;
   const draw = () => charts.draw(app);
   draw(); redraw = draw;
@@ -342,13 +367,13 @@ function pageCompare(a, b) {
   const A = board.find((r) => r.best.run.meta.model.id === a).best, B = board.find((r) => r.best.run.meta.model.id === b).best;
   const cA = colorOf(a), cB = colorOf(b), nA = A.run.meta.model.name, nB = B.run.meta.model.name;
   const opt = (sel) => board.map((r) => { const m = r.best.run.meta.model; return `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)}</option>`; }).join('');
-  const winner = (m) => { const va = A.values[m.id], vb = B.values[m.id]; if (!(va > 0) && !(vb > 0)) return 0; if (va === vb) return 0; const aWins = m.better === 'low' ? va < vb : va > vb; return aWins ? 1 : 2; };
+  const winner = (m) => { const va = A.values[m.id], vb = B.values[m.id]; if (isNaN(va) || isNaN(vb)) return 0; if (!(va > 0) && !(vb > 0)) return 0; if (va === vb) return 0; const aWins = m.better === 'low' ? va < vb : va > vb; return aWins ? 1 : 2; };
   const ratio = (m) => { const va = A.values[m.id], vb = B.values[m.id]; if (!(va > 0) || !(vb > 0) || va === vb) return ''; const r = m.better === 'low' ? Math.max(va, vb) / Math.min(va, vb) : Math.max(va, vb) / Math.min(va, vb); return `${d3.format('.2~f')(r)}×`; };
   const catWins = CATEGORIES.map((c) => ({ c, d: A.catScores[c.id] - B.catScores[c.id] }));
   const winsA = catWins.filter((x) => x.d > 0.5).map((x) => x.c.name), winsB = catWins.filter((x) => x.d < -0.5).map((x) => x.c.name);
   const list = (xs) => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0]);
   const verdict = `${A.overall >= B.overall ? `<b>${esc(nA)}</b> ranks higher for ${esc(presetName())} (${f0(A.overall)} vs ${f0(B.overall)}).` : `<b>${esc(nB)}</b> ranks higher for ${esc(presetName())} (${f0(B.overall)} vs ${f0(A.overall)}).`} ${winsA.length ? `${esc(nA)} leads on ${esc(list(winsA))}` : ''}${winsA.length && winsB.length ? '; ' : ''}${winsB.length ? `${esc(nB)} leads on ${esc(list(winsB))}` : ''}.`;
-  const rowsHtml = CATEGORIES.map((c) => `<tr><th colspan="4" style="position:static">${esc(c.name)} ${info(c.id)} <span class="num" style="float:right">${f0(A.catScores[c.id])} · ${f0(B.catScores[c.id])}</span></th></tr>` + METRICS.filter((m) => m.cat === c.id).map((m) => { const w = winner(m); return `<tr><td>${esc(m.name)} ${info(m.id)}</td><td class="r num${w === 1 ? ' win' : ''}">${fmt(m, A.values[m.id])}</td><td class="r num${w === 2 ? ' win' : ''}">${fmt(m, B.values[m.id])}</td><td class="r small muted">${ratio(m)}</td></tr>`; }).join('')).join('');
+  const rowsHtml = CATEGORIES.map((c) => `<tr><th colspan="4" style="position:static">${esc(c.name)} ${info(c.id)} <span class="num" style="float:right">${sc0(A.catScores[c.id])} · ${sc0(B.catScores[c.id])}</span></th></tr>` + METRICS.filter((m) => m.cat === c.id).map((m) => { const w = winner(m); return `<tr><td>${esc(m.name)} ${info(m.id)}</td><td class="r num${w === 1 ? ' win' : ''}">${fmt(m, A.values[m.id])}</td><td class="r num${w === 2 ? ' win' : ''}">${fmt(m, B.values[m.id])}</td><td class="r small muted">${ratio(m)}</td></tr>`; }).join('')).join('');
   const two = (key, rowsKey) => [{ rows: A.run[rowsKey], key, label: nA, color: cA }, { rows: B.run[rowsKey], key, label: nB, color: cB }];
   const ticksU = stepsOf(A.run.users, B.run.users), ticksL = stepsOf(A.run.longdocs, B.run.longdocs);
   const charts = [
@@ -377,6 +402,187 @@ function pageCompare(a, b) {
   app.querySelector('#cb').addEventListener('change', (e) => { location.hash = `#/compare/${a === e.target.value ? b : a}/${e.target.value}`; });
   const draw = () => charts.forEach(([, , fn], i) => fn(app.querySelector(`[data-c="${i}"]`)));
   draw(); redraw = draw;
+}
+
+// ---------- quality (MMLU-Pro) ----------
+const SUBJ_SHORT = { biology: 'Bio', business: 'Bus', chemistry: 'Chem', 'computer science': 'CS', economics: 'Econ', engineering: 'Eng', health: 'Health', history: 'Hist', law: 'Law', math: 'Math', other: 'Other', philosophy: 'Phil', physics: 'Phys', psychology: 'Psych' };
+const subjName = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const latestEval = (id) => D.evals.filter((e) => e.meta.model_id === id).at(-1) || null;
+const evalTime = (q) => (q.wall_seconds >= 60 ? `${f1(q.wall_seconds / 60)} min` : `${f0(q.wall_seconds)} s`);
+// models with a finished eval, best first; pending models after them in board order
+function qualityRows() {
+  const done = D.models.map((m) => ({ m, e: latestEval(m.id) })).filter((x) => x.e).sort((a, b) => b.e.meta.accuracy - a.e.meta.accuracy);
+  let rank = 0, prev = null;
+  done.forEach((x, i) => { const k = x.e.meta.correct; if (k !== prev) { rank = i + 1; prev = k; } x.rank = rank; });
+  const pending = D.models.filter((m) => !latestEval(m.id)).map((m) => ({ m, e: null }));
+  return { done, pending };
+}
+const ciBar = (e, color, lo = 0, hi = 1) => {
+  const L = (v) => `${(100 * (v - lo)) / (hi - lo)}%`;
+  return `<span class="cibar" data-info="ci" data-extra="${esc(`${pct(e.meta.accuracy)} (95% range ${pct(e.meta.ci95[0])}–${pct(e.meta.ci95[1])})`)}"><i class="rng" style="left:${L(e.meta.ci95[0])};width:calc(${L(e.meta.ci95[1])} - ${L(e.meta.ci95[0])});background:${color}"></i><i class="pt" style="left:${L(e.meta.accuracy)};background:${color}"></i></span>`;
+};
+
+function qualitySection(id) {
+  const e = latestEval(id);
+  if (!e) return `<section class="section card"><h2>Answer quality · MMLU-Pro ${info('mmlu_pro')}</h2><p class="small muted" style="margin-top:6px">This model's MMLU-Pro eval has not finished yet. Results appear here, on the <a href="#/quality">Quality page</a> and in the overall score as soon as it does.</p></section>`;
+  const { done } = qualityRows();
+  const me = done.find((x) => x.m.id === id), q = e.meta, color = colorOf(id);
+  const subs = e.subjects.slice().sort((a, b) => b.accuracy - a.accuracy);
+  return `<section class="section card"><div class="section-head" style="margin:0"><div><h2>Answer quality · MMLU-Pro ${info('mmlu_pro')}</h2>
+      <p class="small muted">${f0(q.questions)} questions, 10 options each, thinking off. Random guessing scores 10%.</p></div>
+      <div style="text-align:right"><div class="big">${pct(q.accuracy)}</div><div class="small muted">#${me.rank} of ${done.length} evaluated · 95% range ${pct(q.ci95[0])}–${pct(q.ci95[1])} ${info('ci')}</div></div></div>
+    <div class="grid2" style="margin-top:14px">
+      <div>${subs.map((r) => `<div class="mrow"><span class="nm">${esc(subjName(r.subject))} <span class="tiny">${r.correct}/${r.questions}</span></span><span class="mbar" data-info="ci" data-extra="${esc(`${subjName(r.subject)}: ${pct(+r.accuracy)} of ${r.questions} (95% range ${pct(+r.ci_low)}–${pct(+r.ci_high)})`)}"><i style="width:${100 * r.accuracy}%;background:${color}"></i></span><span class="num small">${pct(+r.accuracy)}</span></div>`).join('')}</div>
+      <dl class="kv">
+        <dt>Correct</dt><dd class="num">${f0(q.correct)} of ${f0(q.questions)}</dd>
+        <dt>Tokens per answer ${info('tpa')}</dt><dd class="num">${f0(q.output_tokens_mean)}</dd>
+        <dt>No answer found</dt><dd class="num">${f0(q.unparsed)}${q.truncated ? ` (${f0(q.truncated)} hit the ${tokFmt(q.max_tokens)}-token limit)` : ''}</dd>
+        <dt>Time for all ${f0(q.questions)}</dt><dd>${evalTime(q)} at ${q.concurrency} at once</dd>
+        <dt>Settings</dt><dd class="small">${q.settings.map(esc).join('<br>')}</dd>
+        <dt>Data</dt><dd class="small"><a href="#/quality/answers?m=${esc(id)}">Browse answers →</a> · <a href="${esc(q.source)}">every reply with reasoning ↗</a></dd>
+      </dl></div></section>`;
+}
+
+function pageQuality(sub) {
+  const { done, pending } = qualityRows();
+  const sc = scored();
+  const board = leaderboard(scoreRuns(D.runs, { weights: { ...S.weights, qual: 0 }, slo: S.slo })); // serving only, so speed and quality stay separate axes
+  const subjects = done.length ? done[0].e.subjects.map((r) => r.subject) : Object.keys(SUBJ_SHORT);
+  const lo = Math.max(0, Math.floor((d3.min(done, (x) => x.e.meta.ci95[0]) ?? 0.3) * 10) / 10 - 0.05), hi = Math.min(1, Math.ceil((d3.max(done, (x) => x.e.meta.ci95[1]) ?? 0.8) * 10) / 10 + 0.02);
+  const last = D.evals.reduce((a, e) => (e.meta.date > a ? e.meta.date : a), '');
+  const rowsHtml = done.map((x) => { const q = x.e.meta, color = colorOf(x.m.id); return `<tr class="click" data-model="${esc(x.m.id)}" tabindex="0">
+      <td class="rank">${medal(x.rank)}</td><td>${modelCell({ model: x.m })}</td>
+      <td class="num"><b>${pct(q.accuracy)}</b></td>
+      <td style="min-width:200px">${ciBar(x.e, color, lo, hi)}<div class="tiny num">${pct(q.ci95[0])} – ${pct(q.ci95[1])}</div></td>
+      <td class="r num">${f0(q.correct)}</td><td class="r num">${f0(q.output_tokens_mean)}</td><td class="r num">${f0(q.unparsed)}</td><td class="r small">${evalTime(q)}</td></tr>`; }).join('')
+    + pending.map((x) => `<tr class="pendrow"><td class="rank">–</td><td>${modelCell({ model: x.m })}</td><td colspan="6" class="small muted">pending: the eval runs one model at a time and results appear as each finishes ${info('pending')}</td></tr>`).join('');
+  const heat = done.map((x) => `<tr><td>${modelCell({ model: x.m })}</td><td class="r"><span class="heat h${accLevel(100 * x.e.meta.accuracy)}">${f0(100 * x.e.meta.accuracy)}</span></td>${subjects.map((sj) => { const r = x.e.subjects.find((y) => y.subject === sj); if (!r) return '<td></td>'; const a = 100 * r.accuracy; const bestA = d3.max(done, (y) => +(y.e.subjects.find((z) => z.subject === sj)?.accuracy || 0)); return `<td class="r"><span class="heat h${accLevel(a)}${+r.accuracy === bestA && done.length > 1 ? ' top' : ''}" data-info="ci" data-extra="${esc(`${x.m.name}, ${subjName(sj)}: ${f1(a)}% (${r.correct} of ${r.questions}; 95% range ${pct(+r.ci_low)}–${pct(+r.ci_high)})`)}">${f0(a)}</span></td>`; }).join('')}</tr>`).join('');
+  const axes = [{ id: 'overall', name: 'Serving overall' }, ...CATEGORIES.filter((c) => c.id !== 'qual')];
+  const ax = axes.find((a) => a.id === S.qx) || axes[0];
+  app.innerHTML = `
+    <h1>How good are the answers?</h1>
+    <p class="lede">The same 2,000 MMLU-Pro questions for every model on the board, served by the same vLLM setup as the speed tests, thinking off. Results are added as each model finishes.</p>
+    <div class="stats">
+      <div class="stat"><div class="v num">${done.length} <span class="muted" style="font-size:.6em">of ${D.models.length}</span></div><div class="k">models evaluated</div></div>
+      <div class="stat"><div class="v num">2,000</div><div class="k">questions per model</div></div>
+      <div class="stat"><div class="v num">${f0(d3.sum(done, (x) => x.e.meta.questions))}</div><div class="k">answers graded</div></div>
+      <div class="stat"><div class="v">${last ? dateFmt(last) : '—'}</div><div class="k">latest eval</div></div>
+    </div>
+    <div class="tabs section" role="tablist" aria-label="Quality view">
+      <a class="tab" role="tab" href="#/quality" aria-selected="${sub !== 'answers'}">Results</a>
+      <a class="tab" role="tab" href="#/quality/answers" aria-selected="${sub === 'answers'}">Browse answers</a>
+    </div>
+    <div id="qbody"></div>`;
+  const body = app.querySelector('#qbody');
+  if (sub === 'answers') { answerBrowser(body, done); redraw = () => {}; return; }
+  body.innerHTML = `
+    <section class="section">
+      <p class="small muted" style="margin:0 0 12px">MMLU-Pro accuracy ${info('mmlu_pro')} with its 95% range ${info('ci')}. Overlapping ranges mean the sample cannot separate the two models. Click a row for the model's page.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th class="rank">#</th><th>Model</th><th>Accuracy</th><th>95% range ${info('ci')}</th><th class="r">Correct</th><th class="r">Tokens per answer ${info('tpa')}</th><th class="r">No answer</th><th class="r">Time</th></tr></thead>
+        <tbody>${rowsHtml}</tbody></table></div>
+    </section>
+    <section class="section grid2">
+      <div class="card">
+        <div class="section-head" style="margin:0"><div><h2>Speed vs quality</h2><p class="small muted">Serving score (current weights, quality left out) against accuracy. The dashed line joins models no one beats on both ${info('frontier')}.</p></div>
+          <select class="select" id="qx" aria-label="Speed axis">${axes.map((a) => `<option value="${a.id}"${a.id === ax.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
+        <div class="chart" id="qscatter">${done.length ? '' : '<p class="muted small">No results yet.</p>'}</div>
+      </div>
+      <div class="card">
+        <h2>What this measures</h2>
+        <p class="small muted">MMLU-Pro is a harder, 10-option version of MMLU: graduate-level knowledge and multi-step reasoning across 14 subjects. Each model reasons step by step and ends with "the answer is (X)".</p>
+        <ul class="plain" style="margin-top:10px">
+          <li>2,000 of the 12,032 test questions, the same for every model, split by subject in proportion to the full set.</li>
+          <li>Greedy decoding, up to 8,192 tokens per answer, thinking switched off (gpt-oss: lowest reasoning effort).</li>
+          <li>Feeds the <b>Quality</b> category of the leaderboard: accuracy ÷ best accuracy × 100.</li>
+          <li>Random guessing scores 10%; ±2 points is within the noise of a 2,000-question sample.</li>
+        </ul>
+        <p class="small" style="margin-top:12px"><a href="#/quality/answers">Browse every question and answer →</a> · <a href="#/method">How it works →</a></p>
+      </div>
+    </section>
+    <section class="section card"><h2>By subject</h2><p class="small muted">Accuracy in each subject (%). Darker is better; an outline marks the best model in each subject. Hover for the number of questions and the 95% range, which is wide for small subjects (about ±8 points for 120 questions).</p>
+      <div class="tablewrap" style="margin-top:10px"><table class="subj"><thead><tr><th>Model</th><th class="r">All</th>${subjects.map((sj) => `<th class="r" title="${esc(subjName(sj))}">${esc(SUBJ_SHORT[sj] || sj)}</th>`).join('')}</tr></thead><tbody>${heat || `<tr><td colspan="16" class="muted small">No results yet.</td></tr>`}</tbody></table></div>
+    </section>`;
+  body.querySelectorAll('tr[data-model]').forEach((tr) => {
+    const go = () => { location.hash = `#/model/${tr.dataset.model}`; };
+    tr.addEventListener('click', (e) => { if (!e.target.closest('button')) go(); });
+    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  });
+  const drawQ = () => {
+    if (!done.length) return;
+    const a = axes.find((x) => x.id === (S.qx || 'overall'));
+    const pts = done.map((x) => { const r = board.find((b) => b.best.run.meta.model.id === x.m.id); const sx = a.id === 'overall' ? r.best.overall : r.best.catScores[a.id]; const q = x.e.meta;
+      return { id: x.m.id, name: x.m.name, x: sx, y: 100 * q.accuracy, lo: 100 * q.ci95[0], hi: 100 * q.ci95[1], title: `${x.m.name}: ${a.name} ${f0(sx)}, MMLU-Pro ${pct(q.accuracy)}` }; });
+    const front = pts.filter((p) => !pts.some((o) => o !== p && o.x >= p.x && o.y >= p.y && (o.x > p.x || o.y > p.y)));
+    pts.forEach((p) => { p.dim = !front.includes(p); });
+    const ylo = Math.floor(d3.min(pts, (p) => p.lo) / 10) * 10, yhi = Math.ceil(d3.max(pts, (p) => p.hi) / 10) * 10;
+    scatterPts(app.querySelector('#qscatter'), pts, { aria: `Scatter: ${a.name} score against MMLU-Pro accuracy`, xlab: `${a.name} score →`, ylab: 'MMLU-Pro accuracy % →',
+      ydom: [ylo, yhi], yticks: d3.range(ylo, yhi + 1, 10), frontier: front });
+  };
+  app.querySelector('#qx').addEventListener('change', (e) => { S.qx = e.target.value; drawQ(); });
+  drawQ(); redraw = drawQ;
+}
+
+// ---------- quality: answer browser ----------
+const QCACHE = { questions: null, answers: new Map() };
+const parseCsvRows = (text) => { const [h, ...ls] = text.trim().split(/\r?\n/); const cols = h.split(','); return ls.filter(Boolean).map((l) => { const v = l.split(','); return Object.fromEntries(cols.map((c, i) => [c, v[i] ?? ''])); }); };
+async function loadAnswers(done) {
+  if (!QCACHE.questions) {
+    const t = await fetch('evals/questions/mmlu-pro-sample2000.jsonl').then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+    QCACHE.questions = t.trim().split('\n').map((l) => JSON.parse(l));
+  }
+  await Promise.all(done.filter((x) => !QCACHE.answers.has(x.e.meta.eval_id)).map((x) => fetch(`evals/${x.e.meta.eval_id}/answers.csv`).then((r) => r.text()).then((t) => {
+    QCACHE.answers.set(x.e.meta.eval_id, new Map(parseCsvRows(t).map((r) => [+r.question_id, r])));
+  })));
+}
+const LET = 'ABCDEFGHIJ';
+async function answerBrowser(el, done) {
+  if (!done.length) { el.innerHTML = '<p class="muted section">No results yet.</p>'; return; }
+  el.innerHTML = '<p class="muted section">Loading questions and answers…</p>';
+  try { await loadAnswers(done); } catch (e) { console.error(e); el.innerHTML = '<p class="err section">Could not load the answers. Try reloading the page.</p>'; return; }
+  const q0 = new URLSearchParams(location.hash.split('?')[1] || '');
+  const F = S.ab ||= { subj: 'all', show: 'all', text: '', page: 0, model: q0.get('m') || '' };
+  if (q0.get('m')) F.model = q0.get('m');
+  const subjects = [...new Set(QCACHE.questions.map((q) => q.category))].sort();
+  const picks = (q) => done.map((x) => ({ x, a: QCACHE.answers.get(x.e.meta.eval_id).get(q.question_id) }));
+  const render = () => {
+    const t = F.text.trim().toLowerCase();
+    let list = QCACHE.questions.filter((q) => (F.subj === 'all' || q.category === F.subj) && (!t || q.question.toLowerCase().includes(t)));
+    list = list.filter((q) => {
+      const p = picks(q), right = p.filter((y) => y.a?.correct === '1').length;
+      if (F.model) { const mine = p.find((y) => y.x.m.id === F.model); if (F.show === 'wrong' && mine?.a?.correct === '1') return false; if (F.show === 'right' && mine?.a?.correct !== 'True') return false; }
+      else { if (F.show === 'wrong' && right !== 0) return false; if (F.show === 'right' && right !== p.length) return false; }
+      if (F.show === 'split' && (right === 0 || right === p.length)) return false;
+      return true;
+    });
+    const per = 20, pages = Math.max(1, Math.ceil(list.length / per)); F.page = Math.min(F.page, pages - 1);
+    const shown = list.slice(F.page * per, F.page * per + per);
+    const whoLbl = F.model ? D.models.find((m) => m.id === F.model)?.name : 'every model';
+    el.querySelector('#ablist').innerHTML = `<p class="small muted" style="margin:12px 0">${f0(list.length)} question${list.length === 1 ? '' : 's'}${F.show === 'split' ? ' where the models disagree' : F.show === 'wrong' ? ` ${esc(whoLbl)} got wrong` : F.show === 'right' ? ` ${esc(whoLbl)} got right` : ''}. Click one for the options and who picked what.</p>
+      ${shown.map((q) => { const p = picks(q); return `<details class="qa"><summary><span class="chip">${esc(subjName(q.category))}</span><span class="qt">${esc(q.question.trim().slice(0, 220))}${q.question.trim().length > 220 ? '…' : ''}</span>
+        <span class="picks"><span class="pick ans" title="Correct answer">✓ ${esc(q.answer)}</span>${p.map((y) => `<span class="pick ${y.a?.correct === '1' ? 'ok' : 'no'}" title="${esc(`${y.x.m.name}: ${y.a?.pred || 'no answer'}${y.a?.correct === '1' ? ' ✓' : ' ✗'}`)}"><i class="dot" style="background:${colorOf(y.x.m.id)}"></i>${esc(y.a?.pred || '–')}</span>`).join('')}</span></summary>
+        <div class="qbody"><p style="white-space:pre-wrap">${esc(q.question.trim())}</p>
+          <ol class="opts">${q.options.map((o, i) => { const who = p.filter((y) => y.a?.pred === LET[i]); return `<li class="${LET[i] === q.answer ? 'right' : ''}"><b>${LET[i]}.</b> ${esc(o)} ${LET[i] === q.answer ? '<span class="badge best">correct</span>' : ''} ${who.map((y) => `<span class="chip"><i class="dot" style="background:${colorOf(y.x.m.id)}"></i>${esc(y.x.m.name)}</span>`).join(' ')}</li>`; }).join('')}</ol>
+          ${p.filter((y) => !y.a?.pred).length ? `<p class="tiny">No answer found: ${p.filter((y) => !y.a?.pred).map((y) => esc(y.x.m.name)).join(', ')}</p>` : ''}
+          <p class="tiny">Question ${q.question_id} · source ${esc(q.src)} · full replies with reasoning: ${p.map((y) => `<a href="${esc(y.x.e.meta.source)}">${esc(y.x.m.name)} ↗</a>`).join(' · ')}</p></div></details>`; }).join('')}
+      <div class="pager"><button class="pill" type="button" data-pg="-1" ${F.page === 0 ? 'disabled' : ''}>← Previous</button><span class="small muted">Page ${F.page + 1} of ${pages}</span><button class="pill" type="button" data-pg="1" ${F.page >= pages - 1 ? 'disabled' : ''}>Next →</button></div>`;
+    el.querySelectorAll('[data-pg]').forEach((b) => b.addEventListener('click', () => { F.page += +b.dataset.pg; render(); el.scrollIntoView({ block: 'start' }); }));
+  };
+  el.innerHTML = `<div class="abbar section">
+      <input class="select" id="abq" type="search" placeholder="Search questions" value="${esc(F.text)}" aria-label="Search questions">
+      <select class="select" id="abs" aria-label="Subject"><option value="all">All subjects</option>${subjects.map((sj) => `<option value="${esc(sj)}"${sj === F.subj ? ' selected' : ''}>${esc(subjName(sj))}</option>`).join('')}</select>
+      <select class="select" id="abm" aria-label="Model"><option value="">Every model</option>${done.map((x) => `<option value="${esc(x.m.id)}"${x.m.id === F.model ? ' selected' : ''}>${esc(x.m.name)}</option>`).join('')}</select>
+      <select class="select" id="abw" aria-label="Show"><option value="all">All questions</option><option value="split"${F.show === 'split' ? ' selected' : ''}>Models disagree</option><option value="wrong"${F.show === 'wrong' ? ' selected' : ''}>Got wrong</option><option value="right"${F.show === 'right' ? ' selected' : ''}>Got right</option></select>
+    </div>
+    <div class="key small" style="margin-top:10px">${done.map((x) => `<span><i style="border-color:${colorOf(x.m.id)};border-width:5px;width:10px;border-radius:5px"></i>${esc(x.m.name)}</span>`).join('')}<span class="muted">· letter = the model's pick, <b class="okc">green</b> right, <b class="noc">red</b> wrong</span></div>
+    <div id="ablist"></div>
+    <p class="tiny" style="margin-top:14px">Questions from MMLU-Pro (TIGER-Lab, MIT licence).</p>`;
+  let tm;
+  el.querySelector('#abq').addEventListener('input', (e) => { clearTimeout(tm); tm = setTimeout(() => { F.text = e.target.value; F.page = 0; render(); }, 200); });
+  el.querySelector('#abs').addEventListener('change', (e) => { F.subj = e.target.value; F.page = 0; render(); });
+  el.querySelector('#abm').addEventListener('change', (e) => { F.model = e.target.value; F.page = 0; render(); });
+  el.querySelector('#abw').addEventListener('change', (e) => { F.show = e.target.value; F.page = 0; render(); });
+  render();
 }
 
 // ---------- page: runs ----------
@@ -435,7 +641,7 @@ function pageMethod() {
         <div class="card"><h3>1 · Each metric, against the best</h3><p class="small muted">The best run on the board gets 100. Others get a share of it:</p>
           <div class="formula" style="margin-top:8px">higher is better: value ÷ best × 100<br>lower is better: best ÷ value × 100<br>counts (users, prompt length): log₂(1+value) ÷ log₂(1+best) × 100</div>
           <p class="small muted" style="margin-top:8px">Counts use a log scale so that doubling is worth the same anywhere: serving 64 users instead of 32 counts as much as 512 instead of 256.</p><p class="small muted" style="margin-top:8px">Equal footing: the users and long-documents tests are scored only up to ${f0(sc[0].limits.users)} and ${f0(sc[0].limits.longdocs)} users, the most every run on the board was tested at. Charts show every step.</p></div>
-        <div class="card"><h3>2 · Categories, then the overall score</h3><p class="small muted">A category is the mean of its two metrics. The overall score weights the four categories by the use case, then multiplies by the share of requests that succeeded.</p>
+        <div class="card"><h3>2 · Categories, then the overall score</h3><p class="small muted">A category is the mean of its metrics. The overall score weights the five categories by the use case, then multiplies by the share of requests that succeeded.</p>
           <div class="formula" style="margin-top:8px">overall = (Σ weight × category ÷ Σ weight) × success rate</div>
           <p class="small muted" style="margin-top:8px">Now: <b>${esc(presetName())}</b> — ${CATEGORIES.map((c) => `${esc(c.short)} ${S.weights[c.id]}`).join(' · ')}; target: start within ${secs(S.slo.ttft)} at ≥ ${S.slo.tps} tok/s each. ${p ? esc(p.why) : ''}</p></div>
       </div>
@@ -448,8 +654,17 @@ function pageMethod() {
         ${m.id === 'slo_users' ? `<p class="small muted" style="margin-top:8px">With the current targets (start within ${secs(S.slo.ttft)}, at least ${S.slo.tps} tok/s each). Change them under "Adjust" on the leaderboard and this table changes.</p>` : ''}</div>
     </section>
 
+    <section class="section card"><h2>The quality eval</h2>
+      <p class="small muted">Each model answers the same 2,000 questions from <a href="https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro">MMLU-Pro</a> (MIT licence): 10 options each, across 14 subjects, sampled from the 12,032-question test set in proportion to each subject (seed 20261208).</p>
+      <ul class="plain" style="margin-top:8px">
+        <li>The official zero-shot chain-of-thought prompt: think step by step, finish with "the answer is (X)". The letter is read from that phrase, then from "Answer: X", then from the last standalone letter; a reply with none counts as wrong.</li>
+        <li>Greedy decoding (temperature 0), up to 8,192 tokens per answer, 256 questions at once, on the same vLLM server and settings as the speed runs.</li>
+        <li>Thinking off for every model that allows it, so the eval measures the model as it is served for chat; gpt-oss uses its lowest reasoning effort.</li>
+        <li>Score: accuracy ÷ best accuracy × 100. The 95% range on the Quality page is about ±2 points; smaller differences are not reliable.</li>
+      </ul></section>
+
     <section class="section card"><h2>What the scores do not tell you</h2><ul class="plain">
-      <li>Speed only. Answer quality is not measured here.</li>
+      <li>Quality is one benchmark: MMLU-Pro (knowledge and reasoning, multiple choice) on a 2,000-question sample with thinking off. It does not measure coding, instruction following, long answers or tool use. A model whose eval has not finished is scored without it (marked pending).</li>
       <li>Each run uses that model's own serving settings (engine build, precision, cache size). They are listed on each run; untuned settings can hold a model back.</li>
       <li>Scores are relative: when a better run joins, everyone else's scores go down. Compare runs on the same board.</li>
       <li>Reasoning models that cannot switch reasoning off spend part of each answer's budget on it; the run's settings say when.</li>
@@ -506,6 +721,7 @@ function route() {
   if (page === 'model') pageModel(parts[1], parts[2]);
   else if (page === 'compare') pageCompare(parts[1], parts[2]);
   else if (page === 'runs') pageRuns();
+  else if (page === 'quality') pageQuality(parts[1]);
   else if (page === 'method') pageMethod();
   else pageBoard();
 }
@@ -515,10 +731,13 @@ let lastW = innerWidth;
 addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) > 4) { lastW = innerWidth; requestAnimationFrame(() => redraw()); } });
 
 // ---------- load ----------
-fetch('data/runs.json')
-  .then((r) => { if (!r.ok) throw new Error(`${r.status} data/runs.json`); return r.json(); })
-  .then((json) => {
+const getJson = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); });
+Promise.all([getJson('data/runs.json'), getJson('data/evals.json').catch(() => ({ evals: [] }))])
+  .then(([json, ev]) => {
     D.runs = json.runs.slice().sort((a, b) => a.meta.date.localeCompare(b.meta.date));
+    D.evals = ev.evals.slice().sort((a, b) => a.meta.date.localeCompare(b.meta.date));
+    // each run carries its model's latest quality eval (quality belongs to the model, not the run)
+    for (const r of D.runs) { const e = D.evals.filter((x) => x.meta.model_id === r.meta.model.id).at(-1); r.quality = e ? { ...e.meta, subjects: e.subjects } : null; }
     for (const r of D.runs) if (!D.color.has(r.meta.model.id)) { const i = D.color.size; D.color.set(r.meta.model.id, i < 8 ? `var(--m${i + 1})` : 'var(--fg-3)'); D.models.push(r.meta.model); }
     lastPath = location.hash.split('?')[0];
     route();

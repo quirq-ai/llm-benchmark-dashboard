@@ -12,6 +12,9 @@
 // 4. The overall score is the weighted mean of the category scores, multiplied by the
 //    share of requests that succeeded (a run that drops requests cannot top the board).
 // Scores are relative: adding a better run lowers everyone else's.
+// Quality (MMLU-Pro) is optional: a model whose eval has not run yet has no quality score (shown as
+// "pending"). Quality joins the overall score only once every run on the board has it, so a model
+// is never lifted or sunk by being evaluated before the others.
 // Runs are compared on equal footing: the users and long-documents tests are scored only up to the
 // most users that every run on the board was tested at (charts still show every step).
 
@@ -24,6 +27,9 @@ export const CATEGORIES = [
     what: 'How many people can each send a 32,768-token document at once, and the total output while they do.' },
   { id: 'ctx', name: 'Long context', short: 'Prompt length',
     what: 'The longest prompt the model accepts, and how fast the server reads prompts.' },
+  { id: 'qual', name: 'Quality', short: 'MMLU-Pro',
+    what: 'How often the model answers hard multiple-choice questions correctly (MMLU-Pro, 2,000-question sample, thinking off).',
+    optional: true },
 ];
 
 const num = (v) => (v === '' || v == null ? NaN : +v);
@@ -67,18 +73,21 @@ export const METRICS = [
   { id: 'prefill', cat: 'ctx', name: 'Prompt reading speed', unit: 'tok/s', better: 'high', test: 'context',
     what: 'How many prompt tokens per second the server reads before it starts answering (median across prompt lengths).',
     value: (run) => median(run.context.map((r) => num(r.prefill_tok_s))) },
+  { id: 'mmlu_pro', cat: 'qual', name: 'MMLU-Pro accuracy', unit: '%', better: 'high', test: 'quality',
+    what: 'Share of 2,000 MMLU-Pro questions (10 options each, 14 subjects) answered correctly, thinking off. Random guessing scores 10%.',
+    value: (run) => (run.quality ? 100 * run.quality.accuracy : NaN) },
 ];
 
 export const PRESETS = [
-  { id: 'balanced', name: 'Balanced', weights: { resp: 25, cap: 25, docs: 25, ctx: 25 }, slo: { ttft: 1, tps: 20 },
+  { id: 'balanced', name: 'Balanced', weights: { resp: 20, cap: 20, docs: 20, ctx: 20, qual: 20 }, slo: { ttft: 1, tps: 20 },
     why: 'Every category counts the same.' },
-  { id: 'voice', name: 'Voice & live chat', weights: { resp: 40, cap: 45, docs: 10, ctx: 5 }, slo: { ttft: 0.5, tps: 15 },
+  { id: 'voice', name: 'Voice & live chat', weights: { resp: 40, cap: 45, docs: 10, ctx: 5, qual: 15 }, slo: { ttft: 0.5, tps: 15 },
     why: 'Answers must start within half a second for many callers at once; 15 tokens/s is several times speaking pace.' },
-  { id: 'support', name: 'Support with documents', weights: { resp: 25, cap: 25, docs: 35, ctx: 15 }, slo: { ttft: 2, tps: 20 },
+  { id: 'support', name: 'Support with documents', weights: { resp: 25, cap: 25, docs: 35, ctx: 15, qual: 25 }, slo: { ttft: 2, tps: 20 },
     why: 'Many users, each sending retrieved documents with their question.' },
-  { id: 'analysis', name: 'Long-context analysis', weights: { resp: 10, cap: 10, docs: 30, ctx: 50 }, slo: { ttft: 1, tps: 20 },
+  { id: 'analysis', name: 'Long-context analysis', weights: { resp: 10, cap: 10, docs: 30, ctx: 50, qual: 20 }, slo: { ttft: 1, tps: 20 },
     why: 'Few users with very long inputs: contracts, codebases, transcripts.' },
-  { id: 'batch', name: 'Batch throughput', weights: { resp: 5, cap: 70, docs: 20, ctx: 5 }, slo: { ttft: 5, tps: 10 },
+  { id: 'batch', name: 'Batch throughput', weights: { resp: 5, cap: 70, docs: 20, ctx: 5, qual: 5 }, slo: { ttft: 5, tps: 10 },
     why: 'Offline jobs: total tokens per second matters, waiting a few seconds does not.' },
 ];
 
@@ -101,6 +110,9 @@ function metricScore(m, v, best) {
   return (100 * v) / best;
 }
 
+// True when every run has a quality result, so quality can count toward the overall score.
+export const qualityReady = (runs) => runs.length > 0 && runs.every((r) => r.quality);
+
 // The most users every run was tested at, per test: { users, longdocs }.
 export function commonLimits(runs) {
   const lim = (t) => Math.min(...runs.map((r) => r[t].reduce((m, x) => Math.max(m, num(x.users) || 0), 0)));
@@ -111,29 +123,33 @@ export function commonLimits(runs) {
 // { run, values: {metricId: value}, metricScores, best: {metricId: best value}, catScores, overall, success, limits }
 export function scoreRuns(runs, { weights, slo }) {
   const limits = commonLimits(runs);
+  const ready = qualityReady(runs);
   const clip = (run) => ({ ...run, users: run.users.filter((r) => num(r.users) <= limits.users), longdocs: run.longdocs.filter((r) => num(r.users) <= limits.longdocs) });
   const values = runs.map((run) => { const c = clip(run); return Object.fromEntries(METRICS.map((m) => [m.id, m.value(c, slo)])); });
   const best = Object.fromEntries(METRICS.map((m) => {
     const vs = values.map((v) => v[m.id]).filter((x) => x > 0);
     return [m.id, vs.length ? (m.better === 'low' ? Math.min(...vs) : Math.max(...vs)) : NaN];
   }));
-  const wSum = CATEGORIES.reduce((s, c) => s + (weights[c.id] || 0), 0) || 1;
   return runs.map((run, i) => {
     const metricScores = Object.fromEntries(METRICS.map((m) => [m.id, metricScore(m, values[i][m.id], best[m.id])]));
     const catScores = Object.fromEntries(CATEGORIES.map((c) => {
       const ms = METRICS.filter((m) => m.cat === c.id);
+      if (c.optional && ms.some((m) => !(values[i][m.id] >= 0))) return [c.id, NaN];
       return [c.id, ms.reduce((s, m) => s + metricScores[m.id], 0) / ms.length];
     }));
     const success = successRate(clip(run));
-    const overall = (CATEGORIES.reduce((s, c) => s + (weights[c.id] || 0) * catScores[c.id], 0) / wSum) * success;
-    return { run, values: values[i], metricScores, best, catScores, overall, success, limits };
+    const used = CATEGORIES.filter((c) => (weights[c.id] || 0) > 0 && !isNaN(catScores[c.id]) && (!c.optional || ready));
+    const wSum = used.reduce((s, c) => s + weights[c.id], 0) || 1;
+    const overall = (used.reduce((s, c) => s + weights[c.id] * catScores[c.id], 0) / wSum) * success;
+    return { run, values: values[i], metricScores, best, catScores, overall, success, limits, qualityReady: ready };
   });
 }
 
 // One row per model: its best run under the current weights, plus how many runs it has.
 // Ranked by the chosen category (or overall); equal scores share a rank.
 export function leaderboard(scored, by = 'overall') {
-  const key = (s) => (by === 'overall' ? s.overall : s.catScores[by]);
+  const raw = (s) => (by === 'overall' ? s.overall : s.catScores[by]);
+  const key = (s) => (isNaN(raw(s)) ? -1 : raw(s)); // missing (pending) scores sort last
   const byModel = new Map();
   for (const s of scored) {
     const id = s.run.meta.model.id;
@@ -143,6 +159,6 @@ export function leaderboard(scored, by = 'overall') {
   }
   const rows = [...byModel.values()].sort((a, b) => key(b.best) - key(a.best));
   let rank = 0, prev = null;
-  rows.forEach((r, i) => { const k = Math.round(key(r.best) * 10) / 10; if (k !== prev) { rank = i + 1; prev = k; } r.rank = rank; r.score = key(r.best); });
+  rows.forEach((r, i) => { const k = Math.round(key(r.best) * 10) / 10; if (k !== prev) { rank = i + 1; prev = k; } r.rank = rank; r.score = raw(r.best); });
   return rows;
 }
