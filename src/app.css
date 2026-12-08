@@ -1,4 +1,4 @@
-/* Serving leaderboard. Light and dark are both selected; model colours are the validated
+/* bench (quirq). Light and dark are both selected; model colours are the validated
    eight-slot categorical palette, stepped per theme. UI chrome stays neutral so colour
    always means "which model". */
 :root {
