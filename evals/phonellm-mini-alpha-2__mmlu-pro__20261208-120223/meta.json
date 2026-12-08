@@ -1,0 +1,31 @@
+{
+  "eval_id": "phonellm-mini-alpha-2__mmlu-pro__20261208-120223",
+  "benchmark": "mmlu-pro",
+  "name": "MMLU-Pro",
+  "date": "2026-12-08T12:05:06Z",
+  "model_id": "phonellm-mini-alpha-2",
+  "sample": "2,000 of 12,032 test questions, stratified by subject, seed 20261208",
+  "questions": 2000,
+  "correct": 1215,
+  "accuracy": 0.6075,
+  "ci95": [
+    0.5859,
+    0.6287
+  ],
+  "unparsed": 11,
+  "errors": 0,
+  "truncated": 7,
+  "output_tokens_mean": 199.3,
+  "output_tokens_total": 398623,
+  "wall_seconds": 162.2,
+  "max_tokens": 8192,
+  "concurrency": 256,
+  "settings": [
+    "Thinking off (enable_thinking false)",
+    "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
+    "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
+    "Same vLLM server settings as the speed runs (vllm/vllm-openai:latest)"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/c91b34568427f0f966152440d9c034b4a9c2b3d0/benchmarks/quality/results/phonellm-mini-alpha-2/mmlu-pro__20261208-120223/answers.jsonl",
+  "results": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/c91b34568427f0f966152440d9c034b4a9c2b3d0/benchmarks/quality/results/phonellm-mini-alpha-2/mmlu-pro__20261208-120223"
+}
