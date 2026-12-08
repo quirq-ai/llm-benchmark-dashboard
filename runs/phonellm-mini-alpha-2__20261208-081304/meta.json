@@ -1,0 +1,32 @@
+{
+  "run_id": "phonellm-mini-alpha-2__20261208-081304",
+  "date": "2026-12-08T08:13:04Z",
+  "model": {
+    "id": "phonellm-mini-alpha-2",
+    "name": "PhoneLLM Mini Alpha 2",
+    "org": "pipecat-ai",
+    "hf": "https://huggingface.co/pipecat-ai/phonellm-mini-alpha-2-fp8",
+    "size": "30B total, 3B active (MoE; Nemotron-H hybrid: 23 Mamba + 6 attention layers; fine-tune of Nemotron 3 Nano 30B-A3B)",
+    "precision": "FP8 (ModelOpt)",
+    "license": "BSD-2-Clause (base model under the NVIDIA Nemotron Open Model License)",
+    "max_context": 262144
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Thinking off (the bundled chat template's default; trained without reasoning)",
+    "262,144-token context",
+    "KV cache in bfloat16 (--kv-cache-dtype bfloat16, as the model card advises); Mamba state in float32; async scheduling",
+    "gpu-memory-utilization 0.90; cache about 7.6M tokens",
+    "Up to 2,048 requests at once (max-num-seqs); no speculative decoding",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 261,888 tokens (the model's limit)",
+    "Replaces a first run whose 1,024- and 2,048-user steps failed on the benchmark client's open-file limit"
+  ],
+  "tests": "users 1-2048, context 1K-262K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/a6e970e302be4e948303ab35b3da517a475f61aa/benchmarks/perf/results/phonellm-mini-alpha-2/20261208-081304",
+  "notes": {
+    "capacity": "Works on at most about 794 requests at once, with the cache 99.9% full; the median wait for the first token goes from 0.26 s at 512 users to 5.2 s at 1,024 and 31 s at 2,048. Total output reaches 6,336 tokens/s. Each person's speed falls from 237 tokens/s alone to 20 at 256 users and 13 at 512.",
+    "context": "Writing speed barely drops with prompt length, from 239 to 206 tokens/s at 262K tokens, where the first token takes 16 s. Prompt reading is fastest at 8K tokens (about 49,600 tokens/s) and still 16,600 tokens/s at 262K.",
+    "longdocs": "At most 104 such requests ran at once although the cache was only 52% full; the logs do not show what held it there. Total output peaks at 455 tokens/s with 32 users and falls to about 317 at 256, where each person gets about 3 tokens/s."
+  }
+}
