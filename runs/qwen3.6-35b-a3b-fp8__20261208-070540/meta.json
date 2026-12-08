@@ -1,0 +1,30 @@
+{
+  "run_id": "qwen3.6-35b-a3b-fp8__20261208-070540",
+  "date": "2026-12-08T07:05:40Z",
+  "model": {
+    "id": "qwen3.6-35b-a3b-fp8",
+    "name": "Qwen3.6-35B-A3B",
+    "org": "Qwen",
+    "hf": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B-FP8",
+    "size": "35B total, 3B active (MoE; hybrid: 30 linear-attention + 10 full-attention layers)",
+    "precision": "FP8",
+    "license": "Apache-2.0",
+    "max_context": 262144
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Thinking off (enable_thinking false)",
+    "262,144-token context; text only (--language-model-only)",
+    "gpu-memory-utilization 0.90; cache about 2.1M tokens",
+    "Up to 2,048 requests at once (max-num-seqs); no speculative decoding (the model card suggests MTP)",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 261,888 tokens (the model's limit)"
+  ],
+  "tests": "users 1-2048, context 1K-262K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/558f5a292ae16df2431f47e77bd1ba4140b6b7e0/benchmarks/perf/results/qwen3.6-35b-a3b-fp8/20261208-070540",
+  "notes": {
+    "capacity": "Works on at most about 500 requests at once. The cache reads 100% full there, far sooner than 2.1M tokens of short chats would fill it, most likely because each request also keeps a fixed-size state for the linear-attention layers. The median wait for the first token jumps from 0.77 s at 512 users to 21 s at 1,024 and 64 s at 2,048; total output levels off near 4,500 tokens/s. Each person's speed falls from 210 tokens/s alone to 17 at 256 users and 10 at 512.",
+    "context": "Writing speed falls from 209 to 124 tokens/s as the prompt grows to 262K tokens, where the first token takes 24 s. Prompt reading is fastest at 8K tokens (about 44,800 tokens/s) and slows to 11,000 tokens/s at 262K.",
+    "longdocs": "The cache fits 58 such requests at once; past that the rest wait, total output settles near 305 tokens/s (355 at its best) and each person gets about 5 tokens/s."
+  }
+}
