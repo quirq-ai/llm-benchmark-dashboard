@@ -1,0 +1,31 @@
+{
+  "eval_id": "gpt-oss-120b__mmlu-pro__20261208-125211",
+  "benchmark": "mmlu-pro",
+  "name": "MMLU-Pro",
+  "date": "2026-12-08T12:55:12Z",
+  "model_id": "gpt-oss-120b",
+  "sample": "2,000 of 12,032 test questions, stratified by subject, seed 20261208",
+  "questions": 2000,
+  "correct": 1544,
+  "accuracy": 0.772,
+  "ci95": [
+    0.7531,
+    0.7899
+  ],
+  "unparsed": 1,
+  "errors": 0,
+  "truncated": 0,
+  "output_tokens_mean": 358.4,
+  "output_tokens_total": 716731,
+  "wall_seconds": 180.8,
+  "max_tokens": 8192,
+  "concurrency": 256,
+  "settings": [
+    "Reasoning effort low (lowest the model offers)",
+    "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
+    "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
+    "Same vLLM server settings as the speed runs (vllm/vllm-openai:latest)"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/c7ce21e12226226ae77cba975921fa1cabbd6126/benchmarks/quality/results/gpt-oss-120b/mmlu-pro__20261208-125211/answers.jsonl",
+  "results": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/c7ce21e12226226ae77cba975921fa1cabbd6126/benchmarks/quality/results/gpt-oss-120b/mmlu-pro__20261208-125211"
+}
