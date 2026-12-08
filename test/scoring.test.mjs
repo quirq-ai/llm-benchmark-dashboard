@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadRuns } from '../build.mjs';
-import { scoreRuns, leaderboard, usersWithinTarget, PRESETS, METRICS, CATEGORIES } from '../src/scoring.js';
+import { scoreRuns, leaderboard, usersWithinTarget, commonLimits, PRESETS, METRICS, CATEGORIES } from '../src/scoring.js';
 
 const runs = loadRuns();
 const balanced = PRESETS.find((p) => p.id === 'balanced');
@@ -43,4 +43,11 @@ test('the leaderboard keeps one row per model and ranks by score', () => {
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].score >= rows[i].score);
   assert.equal(rows[0].rank, 1);
   for (const c of CATEGORIES) assert.equal(leaderboard(scoreRuns(runs, balanced), c.id).length, rows.length);
+});
+
+test('users and long-documents tests are scored only up to the steps every run has', () => {
+  const extra = runs.map((r, i) => (i === 0 ? { ...r, users: [...r.users, { ...r.users.at(-1), users: 4096, total_output_tok_s: 1e9, failed: 999 }] } : r));
+  const before = scoreRuns(runs, balanced), after = scoreRuns(extra, balanced);
+  assert.deepEqual(after[0].limits, before[0].limits);
+  for (let i = 0; i < runs.length; i++) assert.ok(Math.abs(after[i].overall - before[i].overall) < 1e-9);
 });

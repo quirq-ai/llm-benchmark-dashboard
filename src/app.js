@@ -232,13 +232,16 @@ function pageBoard() {
   redraw = drawSc;
 }
 
+const stepsOf = (...tables) => [...new Set(tables.flat().map((r) => num(r.users)).filter((x) => x > 0))].sort((a, b) => a - b);
+const maxOf = (tables) => d3.max(tables.flat(), (r) => num(r.users));
+
 // ---------- page: model ----------
 function detailCharts(run, color) {
   const meta = run.meta;
   const capX = d3.max(run.users, (r) => num(r.peak_running));
   const hasCap = run.users.some((r) => num(r.peak_waiting) > 0 && num(r.peak_kv_cache_pct) > 95);
   const capRef = hasCap ? [{ x: capX, label: `cap ≈ ${capX} at once` }] : [];
-  const ticksU = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
+  const ticksU = stepsOf(run.users), ticksL = stepsOf(run.longdocs);
   const C = [
     ['Speed each person sees', 'tokens/s, by people sending requests at once', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksU, refs: capRef, aria: 'Tokens per second each person sees by number of users', tipTitle: (x) => `${x} users`, tipFmt: (v) => `${f0(v)} tok/s`, series: [{ rows: run.users, key: 'per_user_tok_s_p50', label: 'Typical', color }, { rows: run.users, key: 'per_user_tok_s_p90_slowest', label: 'Slowest 10%', color, dash: true }] }), 'stat'],
     ['Total output of the server', 'tokens/s, all users together', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksU, left: 54, refs: capRef, aria: 'Total tokens per second by number of users', tipTitle: (x) => `${x} users`, tipFmt: (v) => `${f0(v)} tok/s`, series: [{ rows: run.users, key: 'total_output_tok_s', label: 'Total', color, end: (p) => `${f0(p.y)} tok/s` }] })],
@@ -246,19 +249,19 @@ function detailCharts(run, color) {
     ['Inside the server during the users test', 'requests, sampled every second', (el) => { const rows = run.timeline.filter((r) => String(r.phase).startsWith('users')); if (!rows.length) { el.textContent = 'No samples.'; return; } const t0 = num(rows[0].seconds); rows.forEach((r) => { r.min = (num(r.seconds) - t0) / 60; }); lineChart(el, { x: 'min', left: 44, dots: false, xfmt: (v) => `${f0(v)} min`, aria: 'Requests running and waiting over time', tipTitle: (x, r) => (r ? `${String(r.phase).replace('users c=', '')} users, ${f1(x)} min in` : `${f1(x)} min`), tipFmt: f0, series: [{ rows, key: 'running', label: 'Being processed', color }, { rows, key: 'waiting', label: 'Waiting in line', color, dash: true }] }); }, 'queue'],
     ['Time until the answer starts, by prompt length', 'seconds, one user, log scales', (el) => lineChart(el, { x: 'prompt_tokens', xlog: true, ylog: true, xticks: 'data', xfmt: tokFmt, yfmt: secAxis, aria: 'Seconds until the answer starts by prompt length', tipTitle: (x) => `${tokFmt(x)}-token prompt`, tipFmt: secs, series: [{ rows: run.context, key: 'ttft_s_p50', label: 'Start after', color, end: (p) => secs(p.y) }] })],
     ['Writing speed by prompt length', 'tokens/s once the answer starts', (el) => lineChart(el, { x: 'prompt_tokens', xlog: true, xticks: 'data', xfmt: tokFmt, aria: 'Writing speed by prompt length', tipTitle: (x) => `${tokFmt(x)}-token prompt`, tipFmt: (v) => `${f0(v)} tok/s`, series: [{ rows: run.context, key: 'per_user_tok_s_p50', label: 'Writing speed', color }] })],
-    ['32K-token documents: speed each person sees', 'tokens/s, median', (el) => lineChart(el, { x: 'users', xlog: true, xticks: [1, 4, 16, 32, 64, 128], aria: 'Speed per person with 32K prompts', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: (v) => `${f0(v)} tok/s`, series: [{ rows: run.longdocs, key: 'per_user_tok_s_p50', label: 'Typical', color }] })],
-    ['32K-token documents: time until the answer starts', 'seconds, log scale', (el) => lineChart(el, { x: 'users', xlog: true, xticks: [1, 4, 16, 32, 64, 128], ylog: true, yfmt: secAxis, aria: 'Time to first token with 32K prompts', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: secs, series: [{ rows: run.longdocs, key: 'ttft_s_p50', label: 'Typical', color }, { rows: run.longdocs, key: 'ttft_s_p90', label: 'Slowest 10%', color, dash: true }] }), 'stat'],
+    ['32K-token documents: speed each person sees', 'tokens/s, median', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksL, aria: 'Speed per person with 32K prompts', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: (v) => `${f0(v)} tok/s`, series: [{ rows: run.longdocs, key: 'per_user_tok_s_p50', label: 'Typical', color }] })],
+    ['32K-token documents: time until the answer starts', 'seconds, log scale', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksL, ylog: true, yfmt: secAxis, aria: 'Time to first token with 32K prompts', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: secs, series: [{ rows: run.longdocs, key: 'ttft_s_p50', label: 'Typical', color }, { rows: run.longdocs, key: 'ttft_s_p90', label: 'Slowest 10%', color, dash: true }] }), 'stat'],
   ];
   const keyFor = (k) => (k === 'stat' ? `<div class="key"><span><i style="border-color:${color}"></i>Typical (median)</span><span><i class="dash" style="border-color:${color}"></i>Slowest 10% ${info('p90')}</span></div>` : k === 'queue' ? `<div class="key"><span><i style="border-color:${color}"></i>Being processed</span><span><i class="dash" style="border-color:${color}"></i>Waiting in line</span></div>` : '');
   const notes = meta.notes || {};
   const html = `
-    <div class="section"><h2>How it behaves with more users</h2><p class="small muted">Real ChatGPT conversations (ShareGPT), about 260 tokens in and 200 out, at 1 to 512 users sending requests at the same moment.</p>
+    <div class="section"><h2>How it behaves with more users</h2><p class="small muted">Real ChatGPT conversations (ShareGPT), about 260 tokens in and 200 out, at 1 to ${f0(maxOf([run.users]))} users sending requests at the same moment.</p>
       <div class="grid2" style="margin-top:12px">${C.slice(0, 4).map(([t, s, , k], i) => `<div class="card"><h3>${t}</h3><p class="tiny">${s}</p><div class="chart" data-c="${i}"></div>${keyFor(k)}</div>`).join('')}</div>
       ${notes.capacity ? `<p class="note">${esc(notes.capacity)}</p>` : ''}</div>
     <div class="section"><h2>Longer prompts</h2><p class="small muted">One user, synthetic prompts of exact length, 256 tokens written each.</p>
       <div class="grid2" style="margin-top:12px">${C.slice(4, 6).map(([t, s, , k], i) => `<div class="card"><h3>${t}</h3><p class="tiny">${s}</p><div class="chart" data-c="${i + 4}"></div>${keyFor(k)}</div>`).join('')}</div>
       ${notes.context ? `<p class="note">${esc(notes.context)}</p>` : ''}</div>
-    <div class="section"><h2>Users who each send a 32K-token document</h2><p class="small muted">Synthetic 32,768-token prompts, 512 tokens written each, at 1 to 128 users.</p>
+    <div class="section"><h2>Users who each send a 32K-token document</h2><p class="small muted">Synthetic 32,768-token prompts, 512 tokens written each, at 1 to ${f0(maxOf([run.longdocs]))} users.</p>
       <div class="grid2" style="margin-top:12px">${C.slice(6).map(([t, s, , k], i) => `<div class="card"><h3>${t}</h3><p class="tiny">${s}</p><div class="chart" data-c="${i + 6}"></div>${keyFor(k)}</div>`).join('')}</div>
       ${notes.longdocs ? `<p class="note">${esc(notes.longdocs)}</p>` : ''}</div>`;
   return { html, draw: (root) => C.forEach(([, , fn], i) => fn(root.querySelector(`[data-c="${i}"]`))) };
@@ -324,14 +327,14 @@ function pageCompare(a, b) {
   const verdict = `${A.overall >= B.overall ? `<b>${esc(nA)}</b> ranks higher for ${esc(presetName())} (${f0(A.overall)} vs ${f0(B.overall)}).` : `<b>${esc(nB)}</b> ranks higher for ${esc(presetName())} (${f0(B.overall)} vs ${f0(A.overall)}).`} ${winsA.length ? `${esc(nA)} leads on ${esc(list(winsA))}` : ''}${winsA.length && winsB.length ? '; ' : ''}${winsB.length ? `${esc(nB)} leads on ${esc(list(winsB))}` : ''}.`;
   const rowsHtml = CATEGORIES.map((c) => `<tr><th colspan="4" style="position:static">${esc(c.name)} ${info(c.id)} <span class="num" style="float:right">${f0(A.catScores[c.id])} · ${f0(B.catScores[c.id])}</span></th></tr>` + METRICS.filter((m) => m.cat === c.id).map((m) => { const w = winner(m); return `<tr><td>${esc(m.name)} ${info(m.id)}</td><td class="r num${w === 1 ? ' win' : ''}">${fmt(m, A.values[m.id])}</td><td class="r num${w === 2 ? ' win' : ''}">${fmt(m, B.values[m.id])}</td><td class="r small muted">${ratio(m)}</td></tr>`; }).join('')).join('');
   const two = (key, rowsKey) => [{ rows: A.run[rowsKey], key, label: nA, color: cA }, { rows: B.run[rowsKey], key, label: nB, color: cB }];
-  const ticksU = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
+  const ticksU = stepsOf(A.run.users, B.run.users), ticksL = stepsOf(A.run.longdocs, B.run.longdocs);
   const charts = [
     ['Speed each person sees', 'tokens/s, by users at once', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksU, aria: 'Compare speed per person', tipTitle: (x) => `${x} users`, tipFmt: (v) => `${f0(v)} tok/s`, series: two('per_user_tok_s_p50', 'users') })],
     ['Total output of the server', 'tokens/s, all users together', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksU, left: 54, aria: 'Compare total output', tipTitle: (x) => `${x} users`, tipFmt: (v) => `${f0(v)} tok/s`, series: two('total_output_tok_s', 'users') })],
     ['Time until the answer starts', 'seconds, median, log scale', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksU, ylog: true, yfmt: secAxis, aria: 'Compare time to first token by users', tipTitle: (x) => `${x} users`, tipFmt: secs, series: two('ttft_s_p50', 'users') })],
     ['Time until the answer starts, by prompt length', 'seconds, one user, log scales', (el) => lineChart(el, { x: 'prompt_tokens', xlog: true, ylog: true, xticks: [1024, 8192, 32768, 131072, 1000000], xfmt: tokFmt, yfmt: secAxis, aria: 'Compare time to first token by prompt length', tipTitle: (x) => `${tokFmt(x)}-token prompt`, tipFmt: secs, series: two('ttft_s_p50', 'context').map((s) => ({ ...s, end: (p) => secs(p.y) })) })],
-    ['32K-token documents: requests at once', 'peak requests being processed', (el) => lineChart(el, { x: 'users', xlog: true, xticks: [1, 4, 16, 32, 64, 128], aria: 'Compare concurrent long documents', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: f0, series: two('peak_running', 'longdocs') })],
-    ['32K-token documents: time until the answer starts', 'seconds, median, log scale', (el) => lineChart(el, { x: 'users', xlog: true, xticks: [1, 4, 16, 32, 64, 128], ylog: true, yfmt: secAxis, aria: 'Compare time to first token with 32K prompts', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: secs, series: two('ttft_s_p50', 'longdocs') })],
+    ['32K-token documents: requests at once', 'peak requests being processed', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksL, aria: 'Compare concurrent long documents', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: f0, series: two('peak_running', 'longdocs') })],
+    ['32K-token documents: time until the answer starts', 'seconds, median, log scale', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksL, ylog: true, yfmt: secAxis, aria: 'Compare time to first token with 32K prompts', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: secs, series: two('ttft_s_p50', 'longdocs') })],
   ];
   const cmpKey = `<div class="key"><span><i style="border-color:${cA}"></i>${esc(nA)}</span><span><i style="border-color:${cB}"></i>${esc(nB)}</span></div>`;
   app.innerHTML = `
@@ -383,7 +386,7 @@ function pageMethod() {
   const sc = scored();
   const models = leaderboard(sc).map((r) => r.best);
   const jm = S.jModel && models.find((s) => s.run.meta.model.id === S.jModel) ? S.jModel : models[0].run.meta.model.id;
-  const steps = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
+  const steps = stepsOf(models.find((s) => s.run.meta.model.id === jm).run.users);
   const ju = S.jUsers ?? 4;
   const mid = S.mMetric || 'slo_users';
   const m = METRICS.find((x) => x.id === mid);
@@ -394,9 +397,9 @@ function pageMethod() {
 
     <section class="section"><h2>The three tests</h2><p class="small muted">Every run uses the same tests, steps and random seeds; each step uses brand-new prompts, so nothing is served from cache (the worst case: every user sends something new).</p>
       <div class="grid3" style="margin-top:12px">
-        <div class="card"><h3>1 · Many users</h3><p class="small muted">Real ChatGPT conversations (ShareGPT), about 260 tokens in and 200 out. 1, 2, 4 … 512 people send requests at the same moment; each step sends 3× that many requests (at least 24).</p><p class="small" style="margin-top:8px">Feeds: ${METRICS.filter((x) => x.test === 'users').map((x) => `${esc(x.name)} ${info(x.id)}`).join(', ')}</p></div>
+        <div class="card"><h3>1 · Many users</h3><p class="small muted">Real ChatGPT conversations (ShareGPT), about 260 tokens in and 200 out. 1, 2, 4 … ${f0(maxOf(D.runs.map((r) => r.users)))} people send requests at the same moment (runs differ in how far they go); each step sends 3× that many requests (at least 24).</p><p class="small" style="margin-top:8px">Feeds: ${METRICS.filter((x) => x.test === 'users').map((x) => `${esc(x.name)} ${info(x.id)}`).join(', ')}</p></div>
         <div class="card"><h3>2 · Longer prompts</h3><p class="small muted">One user, synthetic prompts of exactly 1K, 8K, 32K, 131K, 262K, 524K and 1M tokens, or up to the model's limit, 256 tokens written each.</p><p class="small" style="margin-top:8px">Feeds: ${METRICS.filter((x) => x.test === 'context').map((x) => `${esc(x.name)} ${info(x.id)}`).join(', ')}</p></div>
-        <div class="card"><h3>3 · Long documents</h3><p class="small muted">32,768-token prompts, 512 tokens written, at 1, 4, 16, 32, 64 and 128 users: how many people can each work on a long document at once.</p><p class="small" style="margin-top:8px">Feeds: ${METRICS.filter((x) => x.test === 'longdocs').map((x) => `${esc(x.name)} ${info(x.id)}`).join(', ')}</p></div>
+        <div class="card"><h3>3 · Long documents</h3><p class="small muted">32,768-token prompts, 512 tokens written, at 1, 4, 16 … ${f0(maxOf(D.runs.map((r) => r.longdocs)))} users: how many people can each work on a long document at once.</p><p class="small" style="margin-top:8px">Feeds: ${METRICS.filter((x) => x.test === 'longdocs').map((x) => `${esc(x.name)} ${info(x.id)}`).join(', ')}</p></div>
       </div></section>
 
     <section class="section card"><h2>Follow one request</h2><p class="small muted">Pick a model and how many people are sending requests at the same moment. The bar shows where the typical request's time goes, from the users test.</p>
@@ -408,7 +411,7 @@ function pageMethod() {
       <div class="grid2" style="margin-top:12px">
         <div class="card"><h3>1 · Each metric, against the best</h3><p class="small muted">The best run on the board gets 100. Others get a share of it:</p>
           <div class="formula" style="margin-top:8px">higher is better: value ÷ best × 100<br>lower is better: best ÷ value × 100<br>counts (users, prompt length): log₂(1+value) ÷ log₂(1+best) × 100</div>
-          <p class="small muted" style="margin-top:8px">Counts use a log scale so that doubling is worth the same anywhere: serving 64 users instead of 32 counts as much as 512 instead of 256.</p></div>
+          <p class="small muted" style="margin-top:8px">Counts use a log scale so that doubling is worth the same anywhere: serving 64 users instead of 32 counts as much as 512 instead of 256.</p><p class="small muted" style="margin-top:8px">Equal footing: the users and long-documents tests are scored only up to ${f0(sc[0].limits.users)} and ${f0(sc[0].limits.longdocs)} users, the most every run on the board was tested at. Charts show every step.</p></div>
         <div class="card"><h3>2 · Categories, then the overall score</h3><p class="small muted">A category is the mean of its two metrics. The overall score weights the four categories by the use case, then multiplies by the share of requests that succeeded.</p>
           <div class="formula" style="margin-top:8px">overall = (Σ weight × category ÷ Σ weight) × success rate</div>
           <p class="small muted" style="margin-top:8px">Now: <b>${esc(presetName())}</b> — ${CATEGORIES.map((c) => `${esc(c.short)} ${S.weights[c.id]}`).join(' · ')}; target: start within ${secs(S.slo.ttft)} at ≥ ${S.slo.tps} tok/s each. ${p ? esc(p.why) : ''}</p></div>

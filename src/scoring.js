@@ -12,6 +12,8 @@
 // 4. The overall score is the weighted mean of the category scores, multiplied by the
 //    share of requests that succeeded (a run that drops requests cannot top the board).
 // Scores are relative: adding a better run lowers everyone else's.
+// Runs are compared on equal footing: the users and long-documents tests are scored only up to the
+// most users that every run on the board was tested at (charts still show every step).
 
 export const CATEGORIES = [
   { id: 'resp', name: 'Responsiveness', short: 'One user',
@@ -99,10 +101,18 @@ function metricScore(m, v, best) {
   return (100 * v) / best;
 }
 
+// The most users every run was tested at, per test: { users, longdocs }.
+export function commonLimits(runs) {
+  const lim = (t) => Math.min(...runs.map((r) => r[t].reduce((m, x) => Math.max(m, num(x.users) || 0), 0)));
+  return runs.length ? { users: lim('users'), longdocs: lim('longdocs') } : { users: Infinity, longdocs: Infinity };
+}
+
 // Score every run. Returns one entry per run:
-// { run, values: {metricId: value}, metricScores, best: {metricId: best value}, catScores, overall, success }
+// { run, values: {metricId: value}, metricScores, best: {metricId: best value}, catScores, overall, success, limits }
 export function scoreRuns(runs, { weights, slo }) {
-  const values = runs.map((run) => Object.fromEntries(METRICS.map((m) => [m.id, m.value(run, slo)])));
+  const limits = commonLimits(runs);
+  const clip = (run) => ({ ...run, users: run.users.filter((r) => num(r.users) <= limits.users), longdocs: run.longdocs.filter((r) => num(r.users) <= limits.longdocs) });
+  const values = runs.map((run) => { const c = clip(run); return Object.fromEntries(METRICS.map((m) => [m.id, m.value(c, slo)])); });
   const best = Object.fromEntries(METRICS.map((m) => {
     const vs = values.map((v) => v[m.id]).filter((x) => x > 0);
     return [m.id, vs.length ? (m.better === 'low' ? Math.min(...vs) : Math.max(...vs)) : NaN];
@@ -114,9 +124,9 @@ export function scoreRuns(runs, { weights, slo }) {
       const ms = METRICS.filter((m) => m.cat === c.id);
       return [c.id, ms.reduce((s, m) => s + metricScores[m.id], 0) / ms.length];
     }));
-    const success = successRate(run);
+    const success = successRate(clip(run));
     const overall = (CATEGORIES.reduce((s, c) => s + (weights[c.id] || 0) * catScores[c.id], 0) / wSum) * success;
-    return { run, values: values[i], metricScores, best, catScores, overall, success };
+    return { run, values: values[i], metricScores, best, catScores, overall, success, limits };
   });
 }
 
