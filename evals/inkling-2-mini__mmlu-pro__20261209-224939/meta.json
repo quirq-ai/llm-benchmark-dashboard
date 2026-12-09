@@ -21,7 +21,7 @@
   "max_tokens": 8192,
   "concurrency": 256,
   "settings": [
-    "Thinking off (reasoning_effort none)",
+    "Thinking at its lowest (reasoning_effort \"none\"): Inkling cannot switch it off and still reasons before answering (median about 1,600 characters); 130 of 2,000 answers never left the reasoning block within 8,192 tokens and count as no answer",
     "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
     "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
     "Same vLLM server settings as the speed runs (vllm/vllm-openai:nightly)"
