@@ -45,6 +45,7 @@ const TERMS = {
   swe: { t: 'SWE-bench Verified Mini', d: '50 real GitHub issues (25 Django, 25 Sphinx) from SWE-bench Verified. The model works alone in the project\'s official Docker image with only a shell (mini-SWE-agent, up to 250 steps), with no network. Resolved = the official grader applies its patch and every hidden test that must start passing does, and every test that passed still passes.' },
   swe_ci: { t: '95% range', d: 'With 50 tasks one task is 2 points, and a result is known only to within about ±13 points. Two models a few tasks apart cannot be told apart.' },
   swe_mode: { t: 'How the model runs commands', d: 'text: the model writes one shell command per reply in a fenced block, and a reply with zero or two commands is rejected. tool calls: the model calls a bash tool through the API\'s tool calling. Each model is shown with its best mode; some models (gpt-oss) follow the text format poorly, so they were also run with tool calls.' },
+  swe_fmt: { t: 'Stopped on format', d: 'Tasks where the agent was stopped after three replies in a row that did not hold exactly one command in the required fenced block. These end with no patch, so they count as unresolved however good the model\'s idea was.' },
   swe_steps: { t: 'Steps', d: 'Median number of model replies per task, each running one shell command.' },
   frontier: { t: 'Not beaten on both', d: 'A model is on the frontier if no other model is both faster (higher serving score) and more accurate. Every other model has someone better on both axes.' },
   p90: { t: 'Slowest 10%', d: 'The 90th percentile: one request in ten was this slow or slower.' },
@@ -638,8 +639,8 @@ function codingPage(el) {
       <td class="num"><b>${q.resolved}</b> <span class="muted">of ${q.tasks}</span> ${modeTag(x.r)}${otherSwe(x.m.id).map((o) => `<div class="tiny">${MODE_LBL[sweMode(o)] || sweMode(o)}: ${o.meta.resolved} of ${o.meta.tasks}</div>`).join('')}</td>
       <td style="min-width:180px">${ciBar({ meta: { accuracy: q.resolved / q.tasks, ci95: [lo, hi] } }, color)}<div class="tiny num">${f0(100 * lo)}% – ${f0(100 * hi)}%</div></td>
       ${DIFFS.map((d) => { const b = q.by_difficulty?.[d]; return `<td class="r num small">${b ? `${b.resolved}/${b.tasks}` : '—'}</td>`; }).join('')}
-      <td class="r num">${f0(q.median_steps)}</td><td class="r num">${tokFmt(q.output_tokens / q.tasks)}</td><td class="r small">${minFmt(q.agent_seconds)}</td></tr>`; }).join('')
-    + pending.map((m) => `<tr class="pendrow"><td class="rank">–</td><td>${modelCell({ model: m })}</td><td colspan="9" class="small muted">pending: runs go one model at a time</td></tr>`).join('');
+      <td class="r num">${x.r.results.filter((y) => y.exit_status === 'RepeatedFormatError').length}</td><td class="r num">${f0(q.median_steps)}</td><td class="r num">${tokFmt(q.output_tokens / q.tasks)}</td><td class="r small">${minFmt(q.agent_seconds)}</td></tr>`; }).join('')
+    + pending.map((m) => `<tr class="pendrow"><td class="rank">–</td><td>${modelCell({ model: m })}</td><td colspan="10" class="small muted">not run yet</td></tr>`).join('');
   const byTask = D.swe.tasks.map((t) => ({ t, cells: done.map((x) => ({ x, r: x.r.results.find((y) => y.instance_id === t.instance_id) })) }));
   byTask.forEach((b) => { b.solved = b.cells.filter((c) => c.r?.result === 'resolved').length; });
   const F = S.swe ||= { sort: 'repo' };
@@ -649,8 +650,10 @@ function codingPage(el) {
         return `<td class="r"><a class="swe ${cls}" href="${esc(x.r.meta.conv_base)}/${esc(t.instance_id)}.md" title="${esc(tip)}" aria-label="${esc(tip)}">${cls === 'ok' ? '✓' : cls === 'no' ? '✗' : '–'}</a></td>`; }).join('')}</tr>`).join('');
   el.innerHTML = `<section class="section">${intro}
       <div class="tablewrap"><table>
-        <thead><tr><th class="rank">#</th><th>Model</th><th>Resolved · mode ${info('swe_mode')}</th><th>95% range ${info('swe_ci')}</th>${DIFFS.map((d) => `<th class="r">${DIFF_LBL[d]}</th>`).join('')}<th class="r">Steps ${info('swe_steps')}</th><th class="r">Tokens / task</th><th class="r">Time</th></tr></thead>
+        <thead><tr><th class="rank">#</th><th>Model</th><th>Resolved · mode ${info('swe_mode')}</th><th>95% range ${info('swe_ci')}</th>${DIFFS.map((d) => `<th class="r">${DIFF_LBL[d]}</th>`).join('')}<th class="r">Stopped on format ${info('swe_fmt')}</th><th class="r">Steps ${info('swe_steps')}</th><th class="r">Tokens / task</th><th class="r">Time</th></tr></thead>
         <tbody>${table}</tbody></table></div>
+      <div class="card" style="margin-top:14px"><h3>Read the gap below Qwen4 with care</h3>
+        <p class="small muted">In text mode the model must put exactly one shell command per reply in a fenced block; three wrong replies in a row stop the task with no patch. Much of the spread is this format, not coding: tasks stopped on format were 49 of 50 for gpt-oss-20b, 29 for Qwen3.6-35B-A3B, 27 for gpt-oss-120b and 13 for Gemma-4-26B-A4B, against 5 for Qwen4. Qwen3.5-9B is the exception: it kept the format and lost mostly on the tests (26 patches failed them). Runs that use the API's tool calling instead avoid this reply format; gpt-oss failed its tool-calling trial (it calls its own trained patch editor with arguments the harness does not accept), so no tool-calling runs are shown yet. <a href="https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/e3297aa/benchmarks/swe/README.md#runs-so-far">Each model's failures, explained ↗</a></p></div>
       <p class="tiny" style="margin-top:8px">Difficulty columns: resolved of the tasks the SWE-bench annotators thought a human needs that long for. Time: the whole run, ${done[0].r.meta.workers} tasks at once on one GPU.</p>
     </section>
     <section class="section card"><div class="section-head" style="margin:0"><div><h2>Every task</h2><p class="small muted">✓ resolved, ✗ not (hover for why). Click a mark to read the model's whole conversation for that task.</p></div>
