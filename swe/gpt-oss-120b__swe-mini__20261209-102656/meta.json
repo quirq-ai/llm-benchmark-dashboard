@@ -1,0 +1,64 @@
+{
+  "swe_id": "gpt-oss-120b__swe-mini__20261209-102656",
+  "benchmark": "swe-bench-verified-mini",
+  "name": "SWE-bench Verified Mini",
+  "date": "2026-12-09T10:26:56Z",
+  "model_id": "gpt-oss-120b",
+  "tasks": 50,
+  "resolved": 12,
+  "resolved_pct": 24.0,
+  "outcomes": {
+    "resolved": 12,
+    "no patch": 30,
+    "tests failed": 5,
+    "patch failed to apply": 3
+  },
+  "by_difficulty": {
+    "1-4 hours": {
+      "resolved": 0,
+      "tasks": 7
+    },
+    "15 min - 1 hour": {
+      "resolved": 5,
+      "tasks": 23
+    },
+    "<15 min fix": {
+      "resolved": 7,
+      "tasks": 19
+    },
+    ">4 hours": {
+      "resolved": 0,
+      "tasks": 1
+    }
+  },
+  "by_repo": {
+    "django/django": {
+      "resolved": 8,
+      "tasks": 25
+    },
+    "sphinx-doc/sphinx": {
+      "resolved": 4,
+      "tasks": 25
+    }
+  },
+  "median_steps": 25.0,
+  "median_wall_s": 245.3,
+  "median_max_context_tokens": 12108.0,
+  "format_errors": 514,
+  "output_tokens": 1135092,
+  "prompt_tokens": 17416249,
+  "agent_seconds": 2314,
+  "grade_seconds": 71,
+  "workers": 8,
+  "step_limit": 250,
+  "max_tokens": 16384,
+  "settings": [
+    "Reasoning effort medium ({\"reasoning_effort\": \"medium\"})",
+    "mini-swe-agent 2.4.6 (swebench_backticks.yaml): text mode, one shell command per turn, up to 250 steps",
+    "Up to 16,384 tokens per reply, 8 tasks at once",
+    "Task containers have no network; graded by swebench 5.0.2",
+    "vLLM image vllm/vllm-openai:latest"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/893fa7b1578677688c91cea733cad6204539e86f/benchmarks/swe/results/gpt-oss-120b/20261209-102656",
+  "conv_base": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/893fa7b1578677688c91cea733cad6204539e86f/benchmarks/swe/results/gpt-oss-120b/20261209-102656/trajectories"
+}
