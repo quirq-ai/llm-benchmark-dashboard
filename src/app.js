@@ -4,7 +4,7 @@ import { CATEGORIES, METRICS, PRESETS, scoreRuns, leaderboard, requestCount } fr
 
 const app = document.getElementById('app');
 const pop = document.getElementById('pop');
-const D = { runs: [], color: new Map(), models: [], evals: [] };
+const D = { runs: [], color: new Map(), models: [], evals: [], swe: { tasks: [], runs: [] } };
 const S = { preset: 'balanced', weights: { ...PRESETS[0].weights }, slo: { ...PRESETS[0].slo }, cat: 'overall', adjustOpen: false, sortRuns: 'date' };
 let redraw = () => {};
 
@@ -42,6 +42,9 @@ const TERMS = {
   pending: { t: 'Quality pending', d: 'This model\'s MMLU-Pro eval has not finished yet. Quality joins the overall score once every model on the board has a result, so no model is lifted or sunk by being evaluated first.' },
   ci: { t: '95% range', d: 'With 2,000 questions an accuracy is known to within about ±2 points. If two models\' ranges overlap, the sample cannot tell them apart with confidence (Wilson interval).' },
   tpa: { t: 'Tokens per answer', d: 'Mean tokens the model wrote per question, including its step-by-step working. More tokens means more time and cost per answer.' },
+  swe: { t: 'SWE-bench Verified Mini', d: '50 real GitHub issues (25 Django, 25 Sphinx) from SWE-bench Verified. The model works alone in the project\'s official Docker image with only a shell (mini-SWE-agent, up to 250 steps), with no network. Resolved = the official grader applies its patch and every hidden test that must start passing does, and every test that passed still passes.' },
+  swe_ci: { t: '95% range', d: 'With 50 tasks one task is 2 points, and a result is known only to within about ±13 points. Two models a few tasks apart cannot be told apart.' },
+  swe_steps: { t: 'Steps', d: 'Median number of model replies per task, each running one shell command.' },
   frontier: { t: 'Not beaten on both', d: 'A model is on the frontier if no other model is both faster (higher serving score) and more accurate. Every other model has someone better on both axes.' },
   p90: { t: 'Slowest 10%', d: 'The 90th percentile: one request in ten was this slow or slower.' },
 };
@@ -351,6 +354,7 @@ function pageModel(id, runId) {
       </div>
     </div>
     ${qualitySection(id)}
+    ${codingSection(id)}
     ${charts.html}`;
   const draw = () => charts.draw(app);
   draw(); redraw = draw;
@@ -461,20 +465,22 @@ function pageQuality(sub) {
   const ax = axes.find((a) => a.id === S.qx) || axes[0];
   app.innerHTML = `
     <h1>How good are the answers?</h1>
-    <p class="lede">The same 2,000 MMLU-Pro questions for every model on the board, served by the same vLLM setup as the speed tests, thinking off. Results are added as each model finishes.</p>
-    <div class="stats">
+    <p class="lede">${sub === 'coding' ? 'Real bug fixes: each model works alone in a terminal on 50 GitHub issues, and the projects\' own tests decide. Results are added as each model finishes.' : 'The same 2,000 MMLU-Pro questions for every model on the board, served by the same vLLM setup as the speed tests, thinking off. Results are added as each model finishes.'}</p>
+    ${sub === 'coding' ? '' : `<div class="stats">
       <div class="stat"><div class="v num">${done.length} <span class="muted" style="font-size:.6em">of ${D.models.length}</span></div><div class="k">models evaluated</div></div>
       <div class="stat"><div class="v num">2,000</div><div class="k">questions per model</div></div>
       <div class="stat"><div class="v num">${f0(d3.sum(done, (x) => x.e.meta.questions))}</div><div class="k">answers graded</div></div>
       <div class="stat"><div class="v">${last ? dateFmt(last) : '—'}</div><div class="k">latest eval</div></div>
-    </div>
+    </div>`}
     <div class="tabs section" role="tablist" aria-label="Quality view">
-      <a class="tab" role="tab" href="#/quality" aria-selected="${sub !== 'answers'}">Results</a>
+      <a class="tab" role="tab" href="#/quality" aria-selected="${sub !== 'answers' && sub !== 'coding'}">Knowledge · MMLU-Pro</a>
       <a class="tab" role="tab" href="#/quality/answers" aria-selected="${sub === 'answers'}">Browse answers</a>
+      <a class="tab" role="tab" href="#/quality/coding" aria-selected="${sub === 'coding'}">Coding · SWE-bench</a>
     </div>
     <div id="qbody"></div>`;
   const body = app.querySelector('#qbody');
   if (sub === 'answers') { answerBrowser(body, done); redraw = () => {}; return; }
+  if (sub === 'coding') { codingPage(body); redraw = () => {}; return; }
   body.innerHTML = `
     <section class="section">
       <p class="small muted" style="margin:0 0 12px">MMLU-Pro accuracy ${info('mmlu_pro')} with its 95% range ${info('ci')}. Overlapping ranges mean the sample cannot separate the two models. Click a row for the model's page.</p>
@@ -583,6 +589,72 @@ async function answerBrowser(el, done) {
   el.querySelector('#abm').addEventListener('change', (e) => { F.model = e.target.value; F.page = 0; render(); });
   el.querySelector('#abw').addEventListener('change', (e) => { F.show = e.target.value; F.page = 0; render(); });
   render();
+}
+
+// ---------- quality: coding (SWE-bench Verified Mini) ----------
+const SWE_OUT = { resolved: 'ok', 'tests failed': 'no', 'patch failed to apply': 'no', 'no patch': 'no', 'not run': 'na' };
+const latestSwe = (id) => D.swe.runs.filter((r) => r.meta.model_id === id).at(-1) || null;
+const minFmt = (s) => (s >= 3600 ? `${f1(s / 3600)} h` : `${f0(s / 60)} min`);
+function wilsonCi(k, n, z = 1.96) { if (!n) return [0, 0]; const p = k / n, d = 1 + (z * z) / n, c = (p + (z * z) / (2 * n)) / d, h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d; return [c - h, c + h]; }
+function sweRows() {
+  const done = D.models.map((m) => ({ m, r: latestSwe(m.id) })).filter((x) => x.r).sort((a, b) => b.r.meta.resolved - a.r.meta.resolved || a.r.meta.agent_seconds - b.r.meta.agent_seconds);
+  let rank = 0, prev = null;
+  done.forEach((x, i) => { if (x.r.meta.resolved !== prev) { rank = i + 1; prev = x.r.meta.resolved; } x.rank = rank; });
+  return { done, pending: D.models.filter((m) => !latestSwe(m.id)) };
+}
+const DIFFS = ['<15 min fix', '15 min - 1 hour', '1-4 hours', '>4 hours'];
+const DIFF_LBL = { '<15 min fix': '< 15 min', '15 min - 1 hour': '15 min–1 h', '1-4 hours': '1–4 h', '>4 hours': '> 4 h' };
+
+function codingSection(id) {
+  const r = latestSwe(id);
+  if (!r) return '';
+  const q = r.meta, color = colorOf(id), [lo, hi] = wilsonCi(q.resolved, q.tasks);
+  return `<section class="section card"><div class="section-head" style="margin:0"><div><h2>Coding · SWE-bench Verified Mini ${info('swe')}</h2>
+      <p class="small muted">${q.tasks} real GitHub issues (Django, Sphinx), fixed by the model alone in a terminal and graded by the projects' own tests.</p></div>
+      <div style="text-align:right"><div class="big">${q.resolved}<span class="muted" style="font-size:.5em"> of ${q.tasks}</span></div><div class="small muted">${f0(100 * q.resolved / q.tasks)}% resolved · 95% range ${f0(100 * lo)}–${f0(100 * hi)}% ${info('swe_ci')}</div></div></div>
+    <div class="grid2" style="margin-top:14px"><div>${DIFFS.filter((d) => q.by_difficulty?.[d]).map((d) => { const b = q.by_difficulty[d]; return `<div class="mrow"><span class="nm">${DIFF_LBL[d]} fixes <span class="tiny">${b.resolved}/${b.tasks}</span></span><span class="mbar"><i style="width:${(100 * b.resolved) / b.tasks}%;background:${color}"></i></span><span class="num small">${f0((100 * b.resolved) / b.tasks)}%</span></div>`; }).join('')}</div>
+      <dl class="kv"><dt>Steps per task</dt><dd class="num">${f0(q.median_steps)} (median)</dd><dt>Output tokens per task</dt><dd class="num">${f0(q.output_tokens / q.tasks)}</dd>
+        <dt>Time for all ${q.tasks}</dt><dd>${minFmt(q.agent_seconds)} with ${q.workers} at once</dd><dt>Settings</dt><dd class="small">${q.settings.map(esc).join('<br>')}</dd>
+        <dt>Data</dt><dd class="small"><a href="#/quality/coding">All coding results →</a> · <a href="${esc(q.source)}">every conversation and test log ↗</a></dd></dl></div></section>`;
+}
+
+function codingPage(el) {
+  const { done, pending } = sweRows();
+  const intro = `<p class="small muted" style="margin:0 0 12px">Can the model, working alone in a terminal, fix a real bug in a real open-source project well enough that the project's own tests pass? ${info('swe')} 50 GitHub issues from SWE-bench Verified Mini (25 Django, 25 Sphinx); the agent is mini-SWE-agent (a shell and nothing else), the task container has no network, and the official SWE-bench grader runs the hidden tests. ${done.length} of ${D.models.length} models evaluated.</p>`;
+  if (!done.length) {
+    el.innerHTML = `<section class="section">${intro}<div class="card"><h3>First results pending</h3><p class="small muted">Runs go one model at a time and appear here as each finishes. An earlier Qwen4-35B-A3B run scored 48 of 50 but is not counted: its task containers could reach the internet, and in 33 of the 50 tasks the agent downloaded code from upstream (the real fix commits, later releases). Every run shown here has the container network switched off.</p></div></section>`;
+    return;
+  }
+  const table = done.map((x) => { const q = x.r.meta, [lo, hi] = wilsonCi(q.resolved, q.tasks), color = colorOf(x.m.id); return `<tr class="click" data-model="${esc(x.m.id)}" tabindex="0">
+      <td class="rank">${medal(x.rank)}</td><td>${modelCell({ model: x.m })}</td>
+      <td class="num"><b>${q.resolved}</b> <span class="muted">of ${q.tasks}</span></td>
+      <td style="min-width:180px">${ciBar({ meta: { accuracy: q.resolved / q.tasks, ci95: [lo, hi] } }, color)}<div class="tiny num">${f0(100 * lo)}% – ${f0(100 * hi)}%</div></td>
+      ${DIFFS.map((d) => { const b = q.by_difficulty?.[d]; return `<td class="r num small">${b ? `${b.resolved}/${b.tasks}` : '—'}</td>`; }).join('')}
+      <td class="r num">${f0(q.median_steps)}</td><td class="r num">${tokFmt(q.output_tokens / q.tasks)}</td><td class="r small">${minFmt(q.agent_seconds)}</td></tr>`; }).join('')
+    + pending.map((m) => `<tr class="pendrow"><td class="rank">–</td><td>${modelCell({ model: m })}</td><td colspan="9" class="small muted">pending: runs go one model at a time</td></tr>`).join('');
+  const byTask = D.swe.tasks.map((t) => ({ t, cells: done.map((x) => ({ x, r: x.r.results.find((y) => y.instance_id === t.instance_id) })) }));
+  byTask.forEach((b) => { b.solved = b.cells.filter((c) => c.r?.result === 'resolved').length; });
+  const F = S.swe ||= { sort: 'repo' };
+  const sorted = byTask.slice().sort((a, b) => (F.sort === 'hard' ? a.solved - b.solved || a.t.instance_id.localeCompare(b.t.instance_id) : a.t.instance_id.localeCompare(b.t.instance_id)));
+  const grid = sorted.map(({ t, cells }) => `<tr><td style="white-space:normal;min-width:280px"><div class="small"><b>${esc(t.issue_title)}</b></div><div class="tiny">${esc(t.instance_id)} · ${esc(DIFF_LBL[t.difficulty] || t.difficulty)} fix · ${esc(t.created_at)}</div></td>
+      ${cells.map(({ x, r }) => { const cls = SWE_OUT[r?.result] || 'na'; const tip = r ? `${x.m.name}: ${r.result}${r.detail ? ` (${r.detail})` : ''}; ${r.steps} steps, ${tokFmt(+r.output_tokens)} output tokens, ${secs(+r.wall_s)}` : `${x.m.name}: not run`;
+        return `<td class="r"><a class="swe ${cls}" href="${esc(x.r.meta.conv_base)}/${esc(t.instance_id)}.md" title="${esc(tip)}" aria-label="${esc(tip)}">${cls === 'ok' ? '✓' : cls === 'no' ? '✗' : '–'}</a></td>`; }).join('')}</tr>`).join('');
+  el.innerHTML = `<section class="section">${intro}
+      <div class="tablewrap"><table>
+        <thead><tr><th class="rank">#</th><th>Model</th><th>Resolved</th><th>95% range ${info('swe_ci')}</th>${DIFFS.map((d) => `<th class="r">${DIFF_LBL[d]}</th>`).join('')}<th class="r">Steps ${info('swe_steps')}</th><th class="r">Tokens / task</th><th class="r">Time</th></tr></thead>
+        <tbody>${table}</tbody></table></div>
+      <p class="tiny" style="margin-top:8px">Difficulty columns: resolved of the tasks the SWE-bench annotators thought a human needs that long for. Time: the whole run, ${done[0].r.meta.workers} tasks at once on one GPU.</p>
+    </section>
+    <section class="section card"><div class="section-head" style="margin:0"><div><h2>Every task</h2><p class="small muted">✓ resolved, ✗ not (hover for why). Click a mark to read the model's whole conversation for that task.</p></div>
+      <select class="select" id="swes" aria-label="Sort tasks"><option value="repo">By task id</option><option value="hard"${F.sort === 'hard' ? ' selected' : ''}>Hardest first (fewest models solve it)</option></select></div>
+      <div class="tablewrap" style="margin-top:10px"><table class="swegrid"><thead><tr><th>Issue</th>${done.map((x) => `<th class="r"><span class="dot" style="background:${colorOf(x.m.id)}"></span> ${esc(x.m.name)}</th>`).join('')}</tr></thead><tbody>${grid}</tbody></table></div>
+      <p class="tiny" style="margin-top:10px">Tasks from SWE-bench Verified (MIT licence), the 50-task Mini subset.</p></section>`;
+  el.querySelector('#swes').addEventListener('change', (e) => { F.sort = e.target.value; codingPage(el); });
+  el.querySelectorAll('tr[data-model]').forEach((tr) => {
+    const go = () => { location.hash = `#/model/${tr.dataset.model}`; };
+    tr.addEventListener('click', (e) => { if (!e.target.closest('button')) go(); });
+    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  });
 }
 
 // ---------- page: runs ----------
@@ -732,8 +804,9 @@ addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) > 4) { lastW
 
 // ---------- load ----------
 const getJson = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); });
-Promise.all([getJson('data/runs.json'), getJson('data/evals.json').catch(() => ({ evals: [] }))])
-  .then(([json, ev]) => {
+Promise.all([getJson('data/runs.json'), getJson('data/evals.json').catch(() => ({ evals: [] })), getJson('data/swe.json').catch(() => ({ tasks: [], runs: [] }))])
+  .then(([json, ev, swe]) => {
+    D.swe = { tasks: swe.tasks, runs: swe.runs.slice().sort((a, b) => a.meta.date.localeCompare(b.meta.date)) };
     D.runs = json.runs.slice().sort((a, b) => a.meta.date.localeCompare(b.meta.date));
     D.evals = ev.evals.slice().sort((a, b) => a.meta.date.localeCompare(b.meta.date));
     // each run carries its model's latest quality eval (quality belongs to the model, not the run)

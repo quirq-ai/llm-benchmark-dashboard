@@ -245,3 +245,10 @@ ol.opts li.right { background: color-mix(in srgb, #008a17 12%, transparent); }
 .pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 14px; }
 .pill[disabled] { opacity: .4; cursor: default; }
 .pick.ans { background: var(--panel-2, var(--heat-0)); color: var(--fg-2); }
+
+/* coding (SWE-bench) task grid */
+table.swegrid td, table.swegrid th { padding: 7px 8px; }
+a.swe { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-weight: 700; text-decoration: none; }
+a.swe.ok { background: color-mix(in srgb, #008a17 16%, transparent); color: #008a17; border: 1px solid color-mix(in srgb, #008a17 45%, transparent); }
+a.swe.no { background: color-mix(in srgb, #ec4647 12%, transparent); color: #ec4647; border: 1px solid color-mix(in srgb, #ec4647 40%, transparent); }
+a.swe.na { color: var(--fg-3); border: 1px dashed var(--line); }

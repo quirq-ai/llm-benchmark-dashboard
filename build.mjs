@@ -47,6 +47,45 @@ export function loadRuns(dir = join(root, 'runs')) {
   return runs;
 }
 
+// Quoted-field CSV (SWE-bench task titles contain commas and quotes).
+export function parseCsvQuoted(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; if (row.some((x) => x !== '')) rows.push(row); row = []; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  const [head, ...rest] = rows;
+  return rest.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+}
+
+// swe/: agentic coding runs (SWE-bench Verified Mini). swe/tasks.csv lists the 50 tasks; each
+// swe/<model>__swe-mini__<ts>/ holds meta.json (totals, settings, links) and results.csv (one row per task).
+const REQUIRED_SWE = ['swe_id', 'benchmark', 'date', 'model_id', 'tasks', 'resolved', 'settings', 'source'];
+export function loadSwe(dir = join(root, 'swe'), runs = null) {
+  if (!existsSync(dir)) return { tasks: [], runs: [] };
+  const models = runs ? new Set(runs.map((r) => r.meta.model.id)) : null;
+  const tasks = parseCsvQuoted(readFileSync(join(dir, 'tasks.csv'), 'utf8'));
+  const out = [];
+  for (const id of readdirSync(dir).sort()) {
+    const d = join(dir, id);
+    if (!statSync(d).isDirectory()) continue;
+    const meta = JSON.parse(readFileSync(join(d, 'meta.json'), 'utf8'));
+    for (const k of REQUIRED_SWE) if (meta[k] == null) throw new Error(`swe/${id}/meta.json: missing "${k}"`);
+    if (meta.swe_id !== id) throw new Error(`swe/${id}/meta.json: swe_id is "${meta.swe_id}", expected "${id}"`);
+    if (models && !models.has(meta.model_id)) throw new Error(`swe/${id}: model "${meta.model_id}" has no serving run in runs/`);
+    const results = parseCsvQuoted(readFileSync(join(d, 'results.csv'), 'utf8'));
+    if (results.length !== meta.tasks) throw new Error(`swe/${id}: results.csv has ${results.length} rows, meta says ${meta.tasks}`);
+    if (results.filter((r) => r.result === 'resolved').length !== meta.resolved) throw new Error(`swe/${id}: resolved count does not match results.csv`);
+    out.push({ meta, results });
+  }
+  return { tasks, runs: out };
+}
+
 const REQUIRED_EVAL = ['eval_id', 'benchmark', 'date', 'model_id', 'questions', 'correct', 'accuracy', 'ci95', 'settings', 'source'];
 
 export function loadEvals(dir = join(root, 'evals'), runs = null) {
@@ -75,11 +114,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const evals = loadEvals(join(root, 'evals'), runs);
   writeFileSync(join(dist, 'data', 'runs.json'), JSON.stringify({ built: new Date().toISOString(), runs }));
   writeFileSync(join(dist, 'data', 'evals.json'), JSON.stringify({ evals }));
+  const swe = loadSwe(join(root, 'swe'), runs);
+  writeFileSync(join(dist, 'data', 'swe.json'), JSON.stringify(swe));
   for (const f of readdirSync(join(root, 'src'))) cpSync(join(root, 'src', f), join(dist, f), { recursive: true });
   cpSync(join(root, 'vendor'), join(dist, 'vendor'), { recursive: true });
   cpSync(join(root, 'runs'), join(dist, 'runs'), { recursive: true });
   if (existsSync(join(root, 'evals'))) cpSync(join(root, 'evals'), join(dist, 'evals'), { recursive: true });
   console.log(`built dist/ with ${runs.length} run(s): ${runs.map((r) => r.meta.run_id).join(', ')}`);
+  console.log(`and ${swe.runs.length} SWE-bench run(s): ${swe.runs.map((r) => r.meta.swe_id).join(', ') || 'none yet'}`);
   console.log(`and ${evals.length} eval(s): ${evals.map((e) => e.meta.eval_id).join(', ') || 'none yet'}`);
 
   if (process.argv[2] === 'serve') {

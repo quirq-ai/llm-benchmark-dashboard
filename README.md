@@ -11,6 +11,7 @@ Live: https://llm-benchmark-dashboard-roan.vercel.app/
 |---|---|
 | Leaderboard `#/` | Models ranked by overall score or by one category, with a use-case preset (balanced, voice & live chat, support with documents, long-context analysis, batch throughput), adjustable weights and targets, and a scatter of any two categories |
 | Quality `#/quality` | MMLU-Pro accuracy per model with its 95% range, a speed-vs-quality scatter with the models no one beats on both, a subject-by-subject heatmap, and `#/quality/answers`: every question with each model's pick, filterable by subject, model and agreement |
+| Coding `#/quality/coding` | SWE-bench Verified Mini: how many of 50 real GitHub issues each model fixes alone in a terminal (task containers without network, official grader), by difficulty, and a task-by-model grid linking every conversation |
 | Model `#/model/<id>` | Score breakdown per metric, run details and settings, and eight charts from the run |
 | Compare `#/compare/<a>/<b>` | Two models side by side: every metric with the winner and the gap, and six overlaid charts |
 | Runs `#/runs` | Every stored run, sortable, with links to its CSVs and raw results |
@@ -75,6 +76,17 @@ evals/<model-id>__mmlu-pro__<YYYYMMDD-HHMMSS>/
   answers.csv     question_id, pred, correct (1/0), tokens, finish
 evals/questions/mmlu-pro-sample2000.jsonl   the 2,000 questions (MMLU-Pro, MIT licence)
 ```
+
+```
+swe/tasks.csv                                   the 50 SWE-bench Verified Mini tasks (id, repo, difficulty, issue title)
+swe/<model-id>__swe-mini__<YYYYMMDD-HHMMSS>/
+  meta.json       resolved count, by difficulty and repo, steps, tokens, time, settings, links
+  results.csv     one row per task (summarize.py output of the benchmark repo's benchmarks/swe/)
+```
+
+`scripts/publish_swe.py <run-dir>` adds a run: it refuses labelled runs (`-smoke`, `-invalid-...`) and runs
+whose task containers had network, and pins links to the benchmark-repo commit that holds the run.
+Coding results are shown on their own and do not count toward the overall score yet.
 
 An eval belongs to a model (`model_id` must match a run's `model.id`); the latest one counts.
 
