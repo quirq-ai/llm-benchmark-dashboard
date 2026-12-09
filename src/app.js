@@ -4,7 +4,7 @@ import { CATEGORIES, METRICS, PRESETS, scoreRuns, leaderboard, requestCount } fr
 
 const app = document.getElementById('app');
 const pop = document.getElementById('pop');
-const D = { runs: [], color: new Map(), models: [], evals: [], swe: { tasks: [], runs: [] } };
+const D = { runs: [], color: new Map(), ring: new Set(), models: [], evals: [], swe: { tasks: [], runs: [] } };
 const S = { preset: 'balanced', weights: { ...PRESETS[0].weights }, slo: { ...PRESETS[0].slo }, cat: 'overall', adjustOpen: false, sortRuns: 'date' };
 let redraw = () => {};
 
@@ -25,12 +25,42 @@ const fmt = (m, v) => {
 };
 const dateFmt = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const colorOf = (id) => D.color.get(id) || 'var(--fg-3)';
+// The palette has 8 validated colours. Models 9–16 reuse them in the same order, and are drawn as
+// hollow rings instead of filled dots everywhere a marker stands for a model, so two models that
+// share a colour stay distinguishable on any page that shows both. Colour and shape stay fixed per
+// model whichever page or order it appears in.
+const isRing = (id) => D.ring.has(id);
+const dot = (id, tag = 'span') => `<${tag} class="dot${isRing(id) ? ' ring' : ''}" style="--c:${colorOf(id)}"></${tag}>`;
 const sc0 = (v) => (isNaN(v) ? '—' : f0(v));
 const accLevel = (a) => (a >= 85 ? 5 : a >= 75 ? 4 : a >= 65 ? 3 : a >= 50 ? 2 : a >= 35 ? 1 : 0);
 const pct = (x) => `${f1(100 * x)}%`;
 const heatLevel = (s) => (s >= 95 ? 5 : s >= 80 ? 4 : s >= 65 ? 3 : s >= 50 ? 2 : s >= 30 ? 1 : 0);
 const medal = (r) => (r <= 3 ? `<span class="medal ${['g', 's', 'b'][r - 1]}">${r}</span>` : r);
 const scored = () => scoreRuns(D.runs, { weights: S.weights, slo: S.slo });
+
+// ---------- pagination: every list of models shows PER at a time ----------
+// S.pg[key] holds the page of each list; a list keeps its page when the view re-renders.
+const PER = 8;
+S.pg = {};
+const pageCount = (n) => Math.max(1, Math.ceil(n / PER));
+function pageOf(key, list) {
+  const p = Math.min(Math.max(0, S.pg[key] || 0), pageCount(list.length) - 1);
+  S.pg[key] = p;
+  return list.slice(p * PER, p * PER + PER);
+}
+// Pager for a list: nothing when it fits on one page. `what` names the items (models, runs).
+function pagerHtml(key, n, what = 'models') {
+  if (n <= PER) return '';
+  const pages = pageCount(n), p = Math.min(S.pg[key] || 0, pages - 1), from = p * PER + 1, to = Math.min(n, from + PER - 1);
+  return `<nav class="pager" aria-label="Pages of ${esc(what)}">
+    <button class="pill" type="button" data-pgk="${key}" data-pgto="${p - 1}" ${p === 0 ? 'disabled' : ''} aria-label="Previous page">←</button>
+    ${d3.range(pages).map((i) => `<button class="pill" type="button" data-pgk="${key}" data-pgto="${i}" aria-pressed="${i === p}" aria-label="Page ${i + 1}">${i + 1}</button>`).join('')}
+    <button class="pill" type="button" data-pgk="${key}" data-pgto="${p + 1}" ${p >= pages - 1 ? 'disabled' : ''} aria-label="Next page">→</button>
+    <span class="small muted">${what} ${from}–${to} of ${n}</span></nav>`;
+}
+function bindPagers(root, rerender) {
+  root.querySelectorAll('[data-pgk]').forEach((b) => b.addEventListener('click', () => { S.pg[b.dataset.pgk] = +b.dataset.pgto; rerender(); }));
+}
 
 // ---------- explanations (popovers) ----------
 const TERMS = {
@@ -148,7 +178,7 @@ function scatterPts(el, pts, o) {
     .style('stroke', (p) => colorOf(p.id)).attr('stroke-width', 2).style('opacity', 0.45);
   const g = svg.append('g').selectAll('g').data(pts).join('g').attr('transform', (p) => `translate(${xs(p.x)},${ys(p.y)})`).style('cursor', 'pointer').style('opacity', (p) => (p.dim ? 0.6 : 1))
     .on('click', (_, p) => { location.hash = `#/model/${p.id}`; });
-  g.append('circle').attr('r', 8).style('fill', (p) => colorOf(p.id)).style('stroke', 'var(--panel)').attr('stroke-width', 2);
+  g.append('circle').attr('r', (p) => (isRing(p.id) ? 6.5 : 8)).style('fill', (p) => (isRing(p.id) ? 'var(--panel)' : colorOf(p.id))).style('stroke', (p) => (isRing(p.id) ? colorOf(p.id) : 'var(--panel)')).attr('stroke-width', (p) => (isRing(p.id) ? 3 : 2));
   // place each label beside its dot, trying right/left and small vertical shifts so labels never overlap
   // each other or another dot; the first free spot wins (dots near the top are placed first)
   const P = pts.map((p) => ({ p, x: xs(p.x), y: ys(p.y), w: p.name.length * 6.8 + 4 }));
@@ -183,7 +213,7 @@ function scatter(el, rows, xc, yc) {
 }
 
 // ---------- shared bits ----------
-const modelCell = (meta) => `<div class="model"><span class="dot" style="background:${colorOf(meta.model.id)}"></span><div><div class="nm">${esc(meta.model.name)}</div><div class="org">${esc(meta.model.org)} · ${esc(meta.model.precision)} · ${esc(meta.model.size)}</div></div></div>`;
+const modelCell = (meta) => `<div class="model">${dot(meta.model.id, 'span')}<div><div class="nm">${esc(meta.model.name)}</div><div class="org">${esc(meta.model.org)} · ${esc(meta.model.precision)} · ${esc(meta.model.size)}</div></div></div>`;
 const scoreCell = (s, color) => `<div class="scorecell"><span class="n">${f0(s)}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, s))}%;background:${color}"></i></span></div>`;
 const catRanks = (sc) => Object.fromEntries(CATEGORIES.map((c) => [c.id, new Map(leaderboard(sc, c.id).map((r) => [r.best.run.meta.model.id, r.rank]))]));
 const presetName = () => PRESETS.find((p) => p.id === S.preset)?.name || 'Custom';
@@ -228,7 +258,8 @@ function pageBoard() {
   const head = S.cat === 'overall'
     ? CATEGORIES.map((c) => `<th class="r">${esc(c.name)} ${info(c.id)}</th>`).join('')
     : metrics.map((m) => `<th class="r">${esc(m.name)} ${info(m.id)}</th>`).join('');
-  const body = rows.map((r) => {
+  const shownRows = pageOf('board', rows);
+  const body = shownRows.map((r) => {
     const b = r.best, id = b.run.meta.model.id;
     const cells = S.cat === 'overall'
       ? CATEGORIES.map((c) => { const s = b.catScores[c.id]; if (isNaN(s)) return `<td class="r"><span class="heat pend" data-info="pending">…<small>pending</small></span></td>`; return `<td class="r"><span class="heat h${heatLevel(s)}" data-info="${c.id}" data-extra="${esc(b.run.meta.model.name)}: ${f0(s)} (#${ranks[c.id].get(id)} of ${rows.length})">${f0(s)}<small>#${ranks[c.id].get(id)}</small></span></td>`; }).join('')
@@ -256,10 +287,11 @@ function pageBoard() {
       <div class="tablewrap"><table>
         <thead><tr><th class="rank">#</th><th>Model</th><th>Score ${info('score')}</th>${head}<th class="r">Runs ${info('runs')}</th></tr></thead>
         <tbody>${body}</tbody></table></div>
+      ${pagerHtml('board', rows.length)}
     </section>
     <section class="section grid2">
       <div class="card">
-        <div class="section-head" style="margin:0"><div><h2>Where each model stands</h2><p class="small muted">Category scores of each model's best run. Click a dot to open the model.</p></div>
+        <div class="section-head" style="margin:0"><div><h2>Where each model stands</h2><p class="small muted">Category scores of each model's best run${rows.length > PER ? ', for the models on this page of the table' : ''}. Click a dot to open the model.</p></div>
           <div class="vs"><select class="select" id="scx" aria-label="Horizontal axis">${CATEGORIES.map((c) => `<option value="${c.id}"${c.id === sx ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select><span class="x">×</span>
           <select class="select" id="scy" aria-label="Vertical axis">${CATEGORIES.map((c) => `<option value="${c.id}"${c.id === sy ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div>
         <div class="chart" id="scatter"></div>
@@ -271,13 +303,14 @@ function pageBoard() {
       </div>
     </section>`;
   bindControls(pageBoard);
+  bindPagers(app, pageBoard);
   app.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => { S.cat = b.dataset.cat; syncHash(); pageBoard(); }));
   app.querySelectorAll('tr[data-model]').forEach((tr) => {
     const go = () => { location.hash = `#/model/${tr.dataset.model}`; };
     tr.addEventListener('click', (e) => { if (!e.target.closest('button')) go(); });
     tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   });
-  const drawSc = () => scatter(app.querySelector('#scatter'), rows.filter((r) => !isNaN(r.best.catScores[S.scx || 'resp']) && !isNaN(r.best.catScores[S.scy || 'cap'])), CATEGORIES.find((c) => c.id === (S.scx || 'resp')), CATEGORIES.find((c) => c.id === (S.scy || 'cap')));
+  const drawSc = () => scatter(app.querySelector('#scatter'), shownRows.filter((r) => !isNaN(r.best.catScores[S.scx || 'resp']) && !isNaN(r.best.catScores[S.scy || 'cap'])), CATEGORIES.find((c) => c.id === (S.scx || 'resp')), CATEGORIES.find((c) => c.id === (S.scy || 'cap')));
   app.querySelector('#scx').addEventListener('change', (e) => { S.scx = e.target.value; drawSc(); });
   app.querySelector('#scy').addEventListener('change', (e) => { S.scy = e.target.value; drawSc(); });
   drawSc();
@@ -334,7 +367,7 @@ function pageModel(id, runId) {
   app.innerHTML = `
     <a class="back" href="#/">← Leaderboard</a>
     <div class="mhead">
-      <div><div class="title"><span class="dot" style="background:${color}"></span><h1 style="margin:0">${esc(meta.model.name)}</h1></div>
+      <div><div class="title">${dot(id)}<h1 style="margin:0">${esc(meta.model.name)}</h1></div>
         <p class="muted" style="margin-top:6px">${esc(meta.model.org)} · ${esc(meta.model.size)} · ${esc(meta.model.precision)} · ${esc(meta.model.license)} · up to ${tokFmt(meta.model.max_context)} tokens</p>
         <div class="chips">${CATEGORIES.filter((c) => !isNaN(cur.catScores[c.id])).map((c) => { const r = ranks[c.id].get(id); return `<span class="chip">${r === 1 ? '🏆 ' : ''}#${r} ${esc(c.name)}</span>`; }).join('')}</div></div>
       <div style="text-align:right"><div class="tiny">Overall · ${esc(presetName())} ${info('score')}</div><div class="big">${f0(cur.overall)}</div><div class="small muted">#${row.rank} of ${board.length} models</div></div>
@@ -380,7 +413,8 @@ function pageCompare(a, b) {
   const list = (xs) => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0]);
   const verdict = `${A.overall >= B.overall ? `<b>${esc(nA)}</b> ranks higher for ${esc(presetName())} (${f0(A.overall)} vs ${f0(B.overall)}).` : `<b>${esc(nB)}</b> ranks higher for ${esc(presetName())} (${f0(B.overall)} vs ${f0(A.overall)}).`} ${winsA.length ? `${esc(nA)} leads on ${esc(list(winsA))}` : ''}${winsA.length && winsB.length ? '; ' : ''}${winsB.length ? `${esc(nB)} leads on ${esc(list(winsB))}` : ''}.`;
   const rowsHtml = CATEGORIES.map((c) => `<tr><th colspan="4" style="position:static">${esc(c.name)} ${info(c.id)} <span class="num" style="float:right">${sc0(A.catScores[c.id])} · ${sc0(B.catScores[c.id])}</span></th></tr>` + METRICS.filter((m) => m.cat === c.id).map((m) => { const w = winner(m); return `<tr><td>${esc(m.name)} ${info(m.id)}</td><td class="r num${w === 1 ? ' win' : ''}">${fmt(m, A.values[m.id])}</td><td class="r num${w === 2 ? ' win' : ''}">${fmt(m, B.values[m.id])}</td><td class="r small muted">${ratio(m)}</td></tr>`; }).join('')).join('');
-  const two = (key, rowsKey) => [{ rows: A.run[rowsKey], key, label: nA, color: cA }, { rows: B.run[rowsKey], key, label: nB, color: cB }];
+  const same = cA === cB; // models 8 apart share a colour: draw the second one dashed with hollow points
+  const two = (key, rowsKey) => [{ rows: A.run[rowsKey], key, label: nA, color: cA }, { rows: B.run[rowsKey], key, label: nB, color: cB, dash: same }];
   const ticksU = stepsOf(A.run.users, B.run.users), ticksL = stepsOf(A.run.longdocs, B.run.longdocs);
   const charts = [
     ['Speed each person sees', 'tokens/s, by users at once', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksU, aria: 'Compare speed per person', tipTitle: (x) => `${x} users`, tipFmt: (v) => `${f0(v)} tok/s`, series: two('per_user_tok_s_p50', 'users') })],
@@ -390,14 +424,14 @@ function pageCompare(a, b) {
     ['32K-token documents: requests at once', 'peak requests being processed', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksL, aria: 'Compare concurrent long documents', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: f0, series: two('peak_running', 'longdocs') })],
     ['32K-token documents: time until the answer starts', 'seconds, median, log scale', (el) => lineChart(el, { x: 'users', xlog: true, xticks: ticksL, ylog: true, yfmt: secAxis, aria: 'Compare time to first token with 32K prompts', tipTitle: (x) => `${x} users, 32K prompts`, tipFmt: secs, series: two('ttft_s_p50', 'longdocs') })],
   ];
-  const cmpKey = `<div class="key"><span><i style="border-color:${cA}"></i>${esc(nA)}</span><span><i style="border-color:${cB}"></i>${esc(nB)}</span></div>`;
+  const cmpKey = `<div class="key"><span><i style="border-color:${cA}"></i>${esc(nA)}</span><span><i${same ? ' class="dash"' : ''} style="border-color:${cB}"></i>${esc(nB)}</span></div>`;
   app.innerHTML = `
     <h1>Compare</h1>
-    <div class="vs" style="margin-top:10px"><span class="dot" style="background:${cA}"></span><select class="select" id="ca" aria-label="First model">${opt(a)}</select><span class="x">vs</span><span class="dot" style="background:${cB}"></span><select class="select" id="cb" aria-label="Second model">${opt(b)}</select></div>
+    <div class="vs" style="margin-top:10px">${dot(a)}<select class="select" id="ca" aria-label="First model">${opt(a)}</select><span class="x">vs</span>${dot(b)}<select class="select" id="cb" aria-label="Second model">${opt(b)}</select></div>
     <p class="verdict">${verdict}</p>
     ${controlsHtml()}
     <div class="section">
-      <div class="tablewrap"><table><thead><tr><th>Metric</th><th class="r"><span class="dot" style="background:${cA}"></span> ${esc(nA)}</th><th class="r"><span class="dot" style="background:${cB}"></span> ${esc(nB)}</th><th class="r">Gap</th></tr></thead><tbody>
+      <div class="tablewrap"><table><thead><tr><th>Metric</th><th class="r">${dot(a)} ${esc(nA)}</th><th class="r">${dot(b)} ${esc(nB)}</th><th class="r">Gap</th></tr></thead><tbody>
         <tr><td><b>Overall</b> ${info('score')}</td><td class="r num${A.overall > B.overall ? ' win' : ''}"><b>${f0(A.overall)}</b></td><td class="r num${B.overall > A.overall ? ' win' : ''}"><b>${f0(B.overall)}</b></td><td></td></tr>
         ${rowsHtml}</tbody></table></div>
       <div class="grid2" style="margin-top:16px">${charts.slice(0, 2).map(([t, s], i) => `<div class="card"><h3>${t}</h3><p class="tiny">${s}</p><div class="chart" data-c="${i}"></div>${cmpKey}</div>`).join('')}</div>
@@ -456,13 +490,14 @@ function pageQuality(sub) {
   const subjects = done.length ? done[0].e.subjects.map((r) => r.subject) : Object.keys(SUBJ_SHORT);
   const lo = Math.max(0, Math.floor((d3.min(done, (x) => x.e.meta.ci95[0]) ?? 0.3) * 10) / 10 - 0.05), hi = Math.min(1, Math.ceil((d3.max(done, (x) => x.e.meta.ci95[1]) ?? 0.8) * 10) / 10 + 0.02);
   const last = D.evals.reduce((a, e) => (e.meta.date > a ? e.meta.date : a), '');
-  const rowsHtml = done.map((x) => { const q = x.e.meta, color = colorOf(x.m.id); return `<tr class="click" data-model="${esc(x.m.id)}" tabindex="0">
+  const qList = pageOf('quality', [...done, ...pending]), qDone = qList.filter((x) => x.e), qPend = qList.filter((x) => !x.e);
+  const rowsHtml = qDone.map((x) => { const q = x.e.meta, color = colorOf(x.m.id); return `<tr class="click" data-model="${esc(x.m.id)}" tabindex="0">
       <td class="rank">${medal(x.rank)}</td><td>${modelCell({ model: x.m })}</td>
       <td class="num"><b>${pct(q.accuracy)}</b></td>
       <td style="min-width:200px">${ciBar(x.e, color, lo, hi)}<div class="tiny num">${pct(q.ci95[0])} – ${pct(q.ci95[1])}</div></td>
       <td class="r num">${f0(q.correct)}</td><td class="r num">${f0(q.output_tokens_mean)}</td><td class="r num">${f0(q.unparsed)}</td><td class="r small">${evalTime(q)}</td></tr>`; }).join('')
-    + pending.map((x) => `<tr class="pendrow"><td class="rank">–</td><td>${modelCell({ model: x.m })}</td><td colspan="6" class="small muted">pending: the eval runs one model at a time and results appear as each finishes ${info('pending')}</td></tr>`).join('');
-  const heat = done.map((x) => `<tr><td>${modelCell({ model: x.m })}</td><td class="r"><span class="heat h${accLevel(100 * x.e.meta.accuracy)}">${f0(100 * x.e.meta.accuracy)}</span></td>${subjects.map((sj) => { const r = x.e.subjects.find((y) => y.subject === sj); if (!r) return '<td></td>'; const a = 100 * r.accuracy; const bestA = d3.max(done, (y) => +(y.e.subjects.find((z) => z.subject === sj)?.accuracy || 0)); return `<td class="r"><span class="heat h${accLevel(a)}${+r.accuracy === bestA && done.length > 1 ? ' top' : ''}" data-info="ci" data-extra="${esc(`${x.m.name}, ${subjName(sj)}: ${f1(a)}% (${r.correct} of ${r.questions}; 95% range ${pct(+r.ci_low)}–${pct(+r.ci_high)})`)}">${f0(a)}</span></td>`; }).join('')}</tr>`).join('');
+    + qPend.map((x) => `<tr class="pendrow"><td class="rank">–</td><td>${modelCell({ model: x.m })}</td><td colspan="6" class="small muted">pending: the eval runs one model at a time and results appear as each finishes ${info('pending')}</td></tr>`).join('');
+  const heat = qDone.map((x) => `<tr><td>${modelCell({ model: x.m })}</td><td class="r"><span class="heat h${accLevel(100 * x.e.meta.accuracy)}">${f0(100 * x.e.meta.accuracy)}</span></td>${subjects.map((sj) => { const r = x.e.subjects.find((y) => y.subject === sj); if (!r) return '<td></td>'; const a = 100 * r.accuracy; const bestA = d3.max(done, (y) => +(y.e.subjects.find((z) => z.subject === sj)?.accuracy || 0)); return `<td class="r"><span class="heat h${accLevel(a)}${+r.accuracy === bestA && done.length > 1 ? ' top' : ''}" data-info="ci" data-extra="${esc(`${x.m.name}, ${subjName(sj)}: ${f1(a)}% (${r.correct} of ${r.questions}; 95% range ${pct(+r.ci_low)}–${pct(+r.ci_high)})`)}">${f0(a)}</span></td>`; }).join('')}</tr>`).join('');
   const axes = [{ id: 'overall', name: 'Serving overall' }, ...CATEGORIES.filter((c) => c.id !== 'qual')];
   const ax = axes.find((a) => a.id === S.qx) || axes[0];
   app.innerHTML = `
@@ -489,10 +524,11 @@ function pageQuality(sub) {
       <div class="tablewrap"><table>
         <thead><tr><th class="rank">#</th><th>Model</th><th>Accuracy</th><th>95% range ${info('ci')}</th><th class="r">Correct</th><th class="r">Tokens per answer ${info('tpa')}</th><th class="r">No answer</th><th class="r">Time</th></tr></thead>
         <tbody>${rowsHtml}</tbody></table></div>
+      ${pagerHtml('quality', done.length + pending.length)}
     </section>
     <section class="section grid2">
       <div class="card">
-        <div class="section-head" style="margin:0"><div><h2>Speed vs quality</h2><p class="small muted">Serving score (current weights, quality left out) against accuracy. The dashed line joins models no one beats on both ${info('frontier')}.</p></div>
+        <div class="section-head" style="margin:0"><div><h2>Speed vs quality</h2><p class="small muted">Serving score (current weights, quality left out) against accuracy${done.length + pending.length > PER ? ' for the models on this page of the table' : ''}. The dashed line joins models no one on the board beats on both ${info('frontier')}.</p></div>
           <select class="select" id="qx" aria-label="Speed axis">${axes.map((a) => `<option value="${a.id}"${a.id === ax.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
         <div class="chart" id="qscatter">${done.length ? '' : '<p class="muted small">No results yet.</p>'}</div>
       </div>
@@ -508,9 +544,11 @@ function pageQuality(sub) {
         <p class="small" style="margin-top:12px"><a href="#/quality/answers">Browse every question and answer →</a> · <a href="#/method">How it works →</a></p>
       </div>
     </section>
-    <section class="section card"><h2>By subject</h2><p class="small muted">Accuracy in each subject (%). Darker is better; an outline marks the best model in each subject. Hover for the number of questions and the 95% range, which is wide for small subjects (about ±8 points for 120 questions).</p>
-      <div class="tablewrap" style="margin-top:10px"><table class="subj"><thead><tr><th>Model</th><th class="r">All</th>${subjects.map((sj) => `<th class="r" title="${esc(subjName(sj))}">${esc(SUBJ_SHORT[sj] || sj)}</th>`).join('')}</tr></thead><tbody>${heat || `<tr><td colspan="16" class="muted small">No results yet.</td></tr>`}</tbody></table></div>
+    <section class="section card"><h2>By subject</h2><p class="small muted">Accuracy in each subject (%)${done.length + pending.length > PER ? ', for the models on this page of the table above' : ''}. Darker is better; an outline marks the best model on the board in each subject. Hover for the number of questions and the 95% range, which is wide for small subjects (about ±8 points for 120 questions).</p>
+      <div class="tablewrap" style="margin-top:10px"><table class="subj"><thead><tr><th>Model</th><th class="r">All</th>${subjects.map((sj) => `<th class="r" title="${esc(subjName(sj))}">${esc(SUBJ_SHORT[sj] || sj)}</th>`).join('')}</tr></thead><tbody>${heat || `<tr><td colspan="16" class="muted small">No results on this page yet.</td></tr>`}</tbody></table></div>
+      ${pagerHtml('quality', done.length + pending.length)}
     </section>`;
+  bindPagers(body, () => pageQuality(sub));
   body.querySelectorAll('tr[data-model]').forEach((tr) => {
     const go = () => { location.hash = `#/model/${tr.dataset.model}`; };
     tr.addEventListener('click', (e) => { if (!e.target.closest('button')) go(); });
@@ -523,8 +561,10 @@ function pageQuality(sub) {
       return { id: x.m.id, name: x.m.name, x: sx, y: 100 * q.accuracy, lo: 100 * q.ci95[0], hi: 100 * q.ci95[1], title: `${x.m.name}: ${a.name} ${f0(sx)}, MMLU-Pro ${pct(q.accuracy)}` }; });
     const front = pts.filter((p) => !pts.some((o) => o !== p && o.x >= p.x && o.y >= p.y && (o.x > p.x || o.y > p.y)));
     pts.forEach((p) => { p.dim = !front.includes(p); });
+    const onPage = new Set(qDone.map((x) => x.m.id)), shown = pts.filter((p) => onPage.has(p.id));
     const ylo = Math.floor(d3.min(pts, (p) => p.lo) / 10) * 10, yhi = Math.ceil(d3.max(pts, (p) => p.hi) / 10) * 10;
-    scatterPts(app.querySelector('#qscatter'), pts, { aria: `Scatter: ${a.name} score against MMLU-Pro accuracy`, xlab: `${a.name} score →`, ylab: 'MMLU-Pro accuracy % →',
+    if (!shown.length) { app.querySelector('#qscatter').innerHTML = '<p class="muted small">No results on this page yet.</p>'; return; }
+    scatterPts(app.querySelector('#qscatter'), shown, { aria: `Scatter: ${a.name} score against MMLU-Pro accuracy`, xlab: `${a.name} score →`, ylab: 'MMLU-Pro accuracy % →',
       ydom: [ylo, yhi], yticks: d3.range(ylo, yhi + 1, 10), frontier: front });
   };
   app.querySelector('#qx').addEventListener('change', (e) => { S.qx = e.target.value; drawQ(); });
@@ -565,16 +605,21 @@ async function answerBrowser(el, done) {
     });
     const per = 20, pages = Math.max(1, Math.ceil(list.length / per)); F.page = Math.min(F.page, pages - 1);
     const shown = list.slice(F.page * per, F.page * per + per);
+    const pageIds = new Set(pageOf('answers', done).map((x) => x.m.id));
+    const pk = (q) => picks(q).filter((y) => pageIds.has(y.x.m.id));
     const whoLbl = F.model ? D.models.find((m) => m.id === F.model)?.name : 'every model';
     el.querySelector('#ablist').innerHTML = `<p class="small muted" style="margin:12px 0">${f0(list.length)} question${list.length === 1 ? '' : 's'}${F.show === 'split' ? ' where the models disagree' : F.show === 'wrong' ? ` ${esc(whoLbl)} got wrong` : F.show === 'right' ? ` ${esc(whoLbl)} got right` : ''}. Click one for the options and who picked what.</p>
-      ${shown.map((q) => { const p = picks(q); return `<details class="qa"><summary><span class="chip">${esc(subjName(q.category))}</span><span class="qt">${esc(q.question.trim().slice(0, 220))}${q.question.trim().length > 220 ? '…' : ''}</span>
-        <span class="picks"><span class="pick ans" title="Correct answer">✓ ${esc(q.answer)}</span>${p.map((y) => `<span class="pick ${y.a?.correct === '1' ? 'ok' : 'no'}" title="${esc(`${y.x.m.name}: ${y.a?.pred || 'no answer'}${y.a?.correct === '1' ? ' ✓' : ' ✗'}`)}"><i class="dot" style="background:${colorOf(y.x.m.id)}"></i>${esc(y.a?.pred || '–')}</span>`).join('')}</span></summary>
+      ${shown.map((q) => { const p = pk(q); return `<details class="qa"><summary><span class="chip">${esc(subjName(q.category))}</span><span class="qt">${esc(q.question.trim().slice(0, 220))}${q.question.trim().length > 220 ? '…' : ''}</span>
+        <span class="picks"><span class="pick ans" title="Correct answer">✓ ${esc(q.answer)}</span>${p.map((y) => `<span class="pick ${y.a?.correct === '1' ? 'ok' : 'no'}" title="${esc(`${y.x.m.name}: ${y.a?.pred || 'no answer'}${y.a?.correct === '1' ? ' ✓' : ' ✗'}`)}">${dot(y.x.m.id, 'i')}${esc(y.a?.pred || '–')}</span>`).join('')}</span></summary>
         <div class="qbody"><p style="white-space:pre-wrap">${esc(q.question.trim())}</p>
-          <ol class="opts">${q.options.map((o, i) => { const who = p.filter((y) => y.a?.pred === LET[i]); return `<li class="${LET[i] === q.answer ? 'right' : ''}"><b>${LET[i]}.</b> ${esc(o)} ${LET[i] === q.answer ? '<span class="badge best">correct</span>' : ''} ${who.map((y) => `<span class="chip"><i class="dot" style="background:${colorOf(y.x.m.id)}"></i>${esc(y.x.m.name)}</span>`).join(' ')}</li>`; }).join('')}</ol>
+          <ol class="opts">${q.options.map((o, i) => { const who = p.filter((y) => y.a?.pred === LET[i]); return `<li class="${LET[i] === q.answer ? 'right' : ''}"><b>${LET[i]}.</b> ${esc(o)} ${LET[i] === q.answer ? '<span class="badge best">correct</span>' : ''} ${who.map((y) => `<span class="chip">${dot(y.x.m.id, 'i')}${esc(y.x.m.name)}</span>`).join(' ')}</li>`; }).join('')}</ol>
           ${p.filter((y) => !y.a?.pred).length ? `<p class="tiny">No answer found: ${p.filter((y) => !y.a?.pred).map((y) => esc(y.x.m.name)).join(', ')}</p>` : ''}
           <p class="tiny">Question ${q.question_id} · source ${esc(q.src)} · full replies with reasoning: ${p.map((y) => `<a href="${esc(y.x.e.meta.source)}">${esc(y.x.m.name)} ↗</a>`).join(' · ')}</p></div></details>`; }).join('')}
       <div class="pager"><button class="pill" type="button" data-pg="-1" ${F.page === 0 ? 'disabled' : ''}>← Previous</button><span class="small muted">Page ${F.page + 1} of ${pages}</span><button class="pill" type="button" data-pg="1" ${F.page >= pages - 1 ? 'disabled' : ''}>Next →</button></div>`;
     el.querySelectorAll('[data-pg]').forEach((b) => b.addEventListener('click', () => { F.page += +b.dataset.pg; render(); el.scrollIntoView({ block: 'start' }); }));
+    el.querySelector('#abkey').innerHTML = `${pageOf('answers', done).map((x) => `<span>${dot(x.m.id, 'i')}${esc(x.m.name)}</span>`).join('')}<span class="muted">· letter = the model's pick, <b class="okc">green</b> right, <b class="noc">red</b> wrong</span>`;
+    el.querySelector('#abpg').innerHTML = pagerHtml('answers', done.length);
+    bindPagers(el.querySelector('#abpg'), render);
   };
   el.innerHTML = `<div class="abbar section">
       <input class="select" id="abq" type="search" placeholder="Search questions" value="${esc(F.text)}" aria-label="Search questions">
@@ -582,7 +627,8 @@ async function answerBrowser(el, done) {
       <select class="select" id="abm" aria-label="Model"><option value="">Every model</option>${done.map((x) => `<option value="${esc(x.m.id)}"${x.m.id === F.model ? ' selected' : ''}>${esc(x.m.name)}</option>`).join('')}</select>
       <select class="select" id="abw" aria-label="Show"><option value="all">All questions</option><option value="split"${F.show === 'split' ? ' selected' : ''}>Models disagree</option><option value="wrong"${F.show === 'wrong' ? ' selected' : ''}>Got wrong</option><option value="right"${F.show === 'right' ? ' selected' : ''}>Got right</option></select>
     </div>
-    <div class="key small" style="margin-top:10px">${done.map((x) => `<span><i style="border-color:${colorOf(x.m.id)};border-width:5px;width:10px;border-radius:5px"></i>${esc(x.m.name)}</span>`).join('')}<span class="muted">· letter = the model's pick, <b class="okc">green</b> right, <b class="noc">red</b> wrong</span></div>
+    <div class="key small" id="abkey" style="margin-top:10px"></div>
+    <div id="abpg"></div>
     <div id="ablist"></div>
     <p class="tiny" style="margin-top:14px">Questions from MMLU-Pro (TIGER-Lab, MIT licence).</p>`;
   let tm;
@@ -634,15 +680,16 @@ function codingPage(el) {
     el.innerHTML = `<section class="section">${intro}<div class="card"><h3>First results pending</h3><p class="small muted">Runs go one model at a time and appear here as each finishes. An earlier Qwen4-35B-A3B run scored 48 of 50 but is not counted: its task containers could reach the internet, and in 33 of the 50 tasks the agent downloaded code from upstream (the real fix commits, later releases). Every run shown here has the container network switched off.</p></div></section>`;
     return;
   }
-  const table = done.map((x) => { const q = x.r.meta, [lo, hi] = wilsonCi(q.resolved, q.tasks), color = colorOf(x.m.id); return `<tr class="click" data-model="${esc(x.m.id)}" tabindex="0">
+  const sList = pageOf('swe', [...done, ...pending.map((m) => ({ m, r: null }))]), sDone = sList.filter((x) => x.r), sPend = sList.filter((x) => !x.r).map((x) => x.m);
+  const table = sDone.map((x) => { const q = x.r.meta, [lo, hi] = wilsonCi(q.resolved, q.tasks), color = colorOf(x.m.id); return `<tr class="click" data-model="${esc(x.m.id)}" tabindex="0">
       <td class="rank">${medal(x.rank)}</td><td>${modelCell({ model: x.m })}</td>
       <td class="num"><b>${q.resolved}</b> <span class="muted">of ${q.tasks}</span> ${modeTag(x.r)}${otherSwe(x.m.id).map((o) => `<div class="tiny">${MODE_LBL[sweMode(o)] || sweMode(o)}: ${o.meta.resolved} of ${o.meta.tasks}</div>`).join('')}</td>
       <td style="min-width:180px">${ciBar({ meta: { accuracy: q.resolved / q.tasks, ci95: [lo, hi] } }, color)}<div class="tiny num">${f0(100 * lo)}% – ${f0(100 * hi)}%</div></td>
       ${DIFFS.map((d) => { const b = q.by_difficulty?.[d]; return `<td class="r num small">${b ? `${b.resolved}/${b.tasks}` : '—'}</td>`; }).join('')}
       <td class="r num">${x.r.results.filter((y) => y.exit_status === 'RepeatedFormatError').length}</td><td class="r num">${f0(q.median_steps)}</td><td class="r num">${tokFmt(q.output_tokens / q.tasks)}</td><td class="r small">${minFmt(q.agent_seconds)}</td></tr>`; }).join('')
-    + pending.map((m) => `<tr class="pendrow"><td class="rank">–</td><td>${modelCell({ model: m })}</td><td colspan="10" class="small muted">not run yet</td></tr>`).join('');
-  const byTask = D.swe.tasks.map((t) => ({ t, cells: done.map((x) => ({ x, r: x.r.results.find((y) => y.instance_id === t.instance_id) })) }));
-  byTask.forEach((b) => { b.solved = b.cells.filter((c) => c.r?.result === 'resolved').length; });
+    + sPend.map((m) => `<tr class="pendrow"><td class="rank">–</td><td>${modelCell({ model: m })}</td><td colspan="10" class="small muted">not run yet</td></tr>`).join('');
+  const byTask = D.swe.tasks.map((t) => ({ t, solved: done.filter((x) => x.r.results.find((y) => y.instance_id === t.instance_id)?.result === 'resolved').length,
+    cells: sDone.map((x) => ({ x, r: x.r.results.find((y) => y.instance_id === t.instance_id) })) }));
   const F = S.swe ||= { sort: 'repo' };
   const sorted = byTask.slice().sort((a, b) => (F.sort === 'hard' ? a.solved - b.solved || a.t.instance_id.localeCompare(b.t.instance_id) : a.t.instance_id.localeCompare(b.t.instance_id)));
   const grid = sorted.map(({ t, cells }) => `<tr><td style="white-space:normal;min-width:280px"><div class="small"><b>${esc(t.issue_title)}</b></div><div class="tiny">${esc(t.instance_id)} · ${esc(DIFF_LBL[t.difficulty] || t.difficulty)} fix · ${esc(t.created_at)}</div></td>
@@ -652,14 +699,17 @@ function codingPage(el) {
       <div class="tablewrap"><table>
         <thead><tr><th class="rank">#</th><th>Model</th><th>Resolved · mode ${info('swe_mode')}</th><th>95% range ${info('swe_ci')}</th>${DIFFS.map((d) => `<th class="r">${DIFF_LBL[d]}</th>`).join('')}<th class="r">Stopped on format ${info('swe_fmt')}</th><th class="r">Steps ${info('swe_steps')}</th><th class="r">Tokens / task</th><th class="r">Time</th></tr></thead>
         <tbody>${table}</tbody></table></div>
+      ${pagerHtml('swe', done.length + pending.length)}
       <div class="card" style="margin-top:14px"><h3>Read the gap below Qwen4 with care</h3>
         <p class="small muted">In text mode the model must put exactly one shell command per reply in a fenced block; three wrong replies in a row stop the task with no patch. Much of the spread is this format, not coding: tasks stopped on format were 49 of 50 for gpt-oss-20b, 29 for Qwen3.6-35B-A3B, 27 for gpt-oss-120b and 13 for Gemma-4-26B-A4B, against 5 for Qwen4. Qwen3.5-9B is the exception: it kept the format and lost mostly on the tests (26 patches failed them). Runs that use the API's tool calling instead avoid this reply format; gpt-oss failed its tool-calling trial (it calls its own trained patch editor with arguments the harness does not accept), so no tool-calling runs are shown yet. <a href="https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/e3297aa/benchmarks/swe/README.md#runs-so-far">Each model's failures, explained ↗</a></p></div>
       <p class="tiny" style="margin-top:8px">Difficulty columns: resolved of the tasks the SWE-bench annotators thought a human needs that long for. Time: the whole run, ${done[0].r.meta.workers} tasks at once on one GPU.</p>
     </section>
-    <section class="section card"><div class="section-head" style="margin:0"><div><h2>Every task</h2><p class="small muted">✓ resolved, ✗ not (hover for why). Click a mark to read the model's whole conversation for that task.</p></div>
+    <section class="section card"><div class="section-head" style="margin:0"><div><h2>Every task</h2><p class="small muted">✓ resolved, ✗ not (hover for why)${done.length + pending.length > PER ? '; columns are the models on this page of the table above, and "hardest first" counts every model' : ''}. Click a mark to read the model's whole conversation for that task.</p></div>
       <select class="select" id="swes" aria-label="Sort tasks"><option value="repo">By task id</option><option value="hard"${F.sort === 'hard' ? ' selected' : ''}>Hardest first (fewest models solve it)</option></select></div>
-      <div class="tablewrap" style="margin-top:10px"><table class="swegrid"><thead><tr><th>Issue</th>${done.map((x) => `<th class="r"><span class="dot" style="background:${colorOf(x.m.id)}"></span> ${esc(x.m.name)}<div class="tiny" style="font-weight:400">${MODE_LBL[sweMode(x.r)]}</div></th>`).join('')}</tr></thead><tbody>${grid}</tbody></table></div>
+      <div class="tablewrap" style="margin-top:10px"><table class="swegrid"><thead><tr><th>Issue</th>${sDone.map((x) => `<th class="r">${dot(x.m.id, 'span')} ${esc(x.m.name)}<div class="tiny" style="font-weight:400">${MODE_LBL[sweMode(x.r)]}</div></th>`).join('')}</tr></thead><tbody>${grid}</tbody></table></div>
+      ${pagerHtml('swe', done.length + pending.length)}
       <p class="tiny" style="margin-top:10px">Tasks from SWE-bench Verified (MIT licence), the 50-task Mini subset.</p></section>`;
+  bindPagers(el, () => codingPage(el));
   el.querySelector('#swes').addEventListener('change', (e) => { F.sort = e.target.value; codingPage(el); });
   el.querySelectorAll('tr[data-model]').forEach((tr) => {
     const go = () => { location.hash = `#/model/${tr.dataset.model}`; };
@@ -678,7 +728,7 @@ function pageRuns() {
     ${controlsHtml()}
     <div class="section tablewrap"><table>
       <thead><tr><th>Run</th><th>Model</th><th><button class="thb" data-sort="date">Date ${S.sortRuns === 'date' ? '↓' : ''}</button></th><th>Engine and settings</th><th class="r">Requests</th><th class="r">Succeeded</th><th class="r"><button class="thb" data-sort="score">Score ${S.sortRuns === 'score' ? '↓' : ''}</button> ${info('score')}</th><th>Data</th></tr></thead>
-      <tbody>${sorted.map((s) => { const m = s.run.meta, id = m.model.id; return `<tr>
+      <tbody>${pageOf('runs', sorted).map((s) => { const m = s.run.meta, id = m.model.id; return `<tr>
         <td class="num small"><a href="#/model/${esc(id)}/${esc(m.run_id)}">${esc(m.run_id.split('__')[1] || m.run_id)}</a></td>
         <td>${modelCell(m)}</td>
         <td class="small">${dateFmt(m.date)}</td>
@@ -687,8 +737,10 @@ function pageRuns() {
         <td class="r num">${f1(s.success * 100)}%</td>
         <td>${scoreCell(s.overall, colorOf(id))}</td>
         <td class="small"><a href="${esc(m.source)}">raw ↗</a> · ${['users', 'context', 'longdocs'].map((t) => `<a href="runs/${esc(m.run_id)}/${t}.csv" download>${t}.csv</a>`).join(' · ')}</td></tr>`; }).join('')}</tbody></table></div>
+    ${pagerHtml('runs', sorted.length, 'runs')}
     <div class="card section"><h2>Add a run</h2><p class="small muted">Run <code>benchmarks/perf/run_perf.sh</code> and <code>analyze.py</code> in the benchmark repo, then copy the run's <code>summary/*.csv</code> to <code>runs/&lt;model&gt;__&lt;timestamp&gt;/</code> in this repo with a <code>meta.json</code> like the existing ones, and rebuild. It joins the board and every score updates.</p></div>`;
   bindControls(pageRuns);
+  bindPagers(app, pageRuns);
   app.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => { S.sortRuns = b.dataset.sort; pageRuns(); }));
   redraw = () => {};
 }
@@ -732,8 +784,9 @@ function pageMethod() {
         <select class="select" id="mm" aria-label="Metric">${METRICS.map((x) => `<option value="${x.id}"${x.id === mid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
         <p class="small" style="margin-top:8px">${esc(m.what)}</p>
         <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Run</th><th class="r">Value</th><th class="r">Best on board</th><th>Formula</th><th class="r">Score</th></tr></thead><tbody>
-          ${sc.map((s) => { const v = s.values[m.id], b = s.best[m.id]; const f = m.better === 'low' ? `${fmt(m, b)} ÷ ${fmt(m, v)}` : m.scale === 'log' ? `log₂(1+${f0(v)}) ÷ log₂(1+${f0(b)})` : `${fmt(m, v)} ÷ ${fmt(m, b)}`; return `<tr><td>${modelCell(s.run.meta)}</td><td class="r num">${fmt(m, v)}</td><td class="r num">${fmt(m, b)}</td><td class="num small muted">${f} × 100</td><td class="r num"><b>${f0(s.metricScores[m.id])}</b></td></tr>`; }).join('')}
+          ${pageOf('method', sc).map((s) => { const v = s.values[m.id], b = s.best[m.id]; const f = m.better === 'low' ? `${fmt(m, b)} ÷ ${fmt(m, v)}` : m.scale === 'log' ? `log₂(1+${f0(v)}) ÷ log₂(1+${f0(b)})` : `${fmt(m, v)} ÷ ${fmt(m, b)}`; return `<tr><td>${modelCell(s.run.meta)}</td><td class="r num">${fmt(m, v)}</td><td class="r num">${fmt(m, b)}</td><td class="num small muted">${f} × 100</td><td class="r num"><b>${f0(s.metricScores[m.id])}</b></td></tr>`; }).join('')}
         </tbody></table></div>
+        ${pagerHtml('method', sc.length, 'runs')}
         ${m.id === 'slo_users' ? `<p class="small muted" style="margin-top:8px">With the current targets (start within ${secs(S.slo.ttft)}, at least ${S.slo.tps} tok/s each). Change them under "Adjust" on the leaderboard and this table changes.</p>` : ''}</div>
     </section>
 
@@ -771,6 +824,7 @@ function pageMethod() {
   app.querySelector('#jm').addEventListener('change', (e) => { S.jModel = e.target.value; drawJ(); });
   app.querySelector('#ju').addEventListener('input', (e) => { S.jUsers = steps[+e.target.value]; app.querySelector('#juv').textContent = S.jUsers; drawJ(); });
   app.querySelector('#mm').addEventListener('change', (e) => { S.mMetric = e.target.value; pageMethod(); });
+  bindPagers(app, pageMethod);
   drawJ(); redraw = () => {};
 }
 
@@ -822,7 +876,7 @@ Promise.all([getJson('data/runs.json'), getJson('data/evals.json').catch(() => (
     D.evals = ev.evals.slice().sort((a, b) => a.meta.date.localeCompare(b.meta.date));
     // each run carries its model's latest quality eval (quality belongs to the model, not the run)
     for (const r of D.runs) { const e = D.evals.filter((x) => x.meta.model_id === r.meta.model.id).at(-1); r.quality = e ? { ...e.meta, subjects: e.subjects } : null; }
-    for (const r of D.runs) if (!D.color.has(r.meta.model.id)) { const i = D.color.size; D.color.set(r.meta.model.id, i < 8 ? `var(--m${i + 1})` : 'var(--fg-3)'); D.models.push(r.meta.model); }
+    for (const r of D.runs) if (!D.color.has(r.meta.model.id)) { const i = D.color.size; D.color.set(r.meta.model.id, `var(--m${(i % 8) + 1})`); if (i >= 8) D.ring.add(r.meta.model.id); D.models.push(r.meta.model); }
     lastPath = location.hash.split('?')[0];
     route();
   })
