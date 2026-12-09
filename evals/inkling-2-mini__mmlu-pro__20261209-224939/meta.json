@@ -1,0 +1,31 @@
+{
+  "eval_id": "inkling-2-mini__mmlu-pro__20261209-224939",
+  "benchmark": "mmlu-pro",
+  "name": "MMLU-Pro",
+  "date": "2026-12-09T23:04:42Z",
+  "model_id": "inkling-2-mini",
+  "sample": "2,000 of 12,032 test questions, stratified by subject, seed 20261208",
+  "questions": 2000,
+  "correct": 1602,
+  "accuracy": 0.801,
+  "ci95": [
+    0.7829,
+    0.8179
+  ],
+  "unparsed": 130,
+  "errors": 0,
+  "truncated": 130,
+  "output_tokens_mean": 1392.8,
+  "output_tokens_total": 2785582,
+  "wall_seconds": 902.9,
+  "max_tokens": 8192,
+  "concurrency": 256,
+  "settings": [
+    "Thinking off (reasoning_effort none)",
+    "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
+    "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
+    "Same vLLM server settings as the speed runs (vllm/vllm-openai:nightly)"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/5540f3eab0477af2d3dfb8d2304810bc6a8439ce/benchmarks/quality/results/inkling-2-mini/mmlu-pro__20261209-224939/answers.jsonl",
+  "results": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/5540f3eab0477af2d3dfb8d2304810bc6a8439ce/benchmarks/quality/results/inkling-2-mini/mmlu-pro__20261209-224939"
+}
