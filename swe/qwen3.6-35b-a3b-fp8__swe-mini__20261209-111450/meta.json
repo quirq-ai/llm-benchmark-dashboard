@@ -1,0 +1,65 @@
+{
+  "swe_id": "qwen3.6-35b-a3b-fp8__swe-mini__20261209-111450",
+  "benchmark": "swe-bench-verified-mini",
+  "name": "SWE-bench Verified Mini",
+  "date": "2026-12-09T11:14:50Z",
+  "model_id": "qwen3.6-35b-a3b-fp8",
+  "tasks": 50,
+  "resolved": 14,
+  "resolved_pct": 28.0,
+  "outcomes": {
+    "tests failed": 6,
+    "no patch": 29,
+    "resolved": 14,
+    "patch failed to apply": 1
+  },
+  "by_difficulty": {
+    "1-4 hours": {
+      "resolved": 0,
+      "tasks": 7
+    },
+    "15 min - 1 hour": {
+      "resolved": 5,
+      "tasks": 23
+    },
+    "<15 min fix": {
+      "resolved": 9,
+      "tasks": 19
+    },
+    ">4 hours": {
+      "resolved": 0,
+      "tasks": 1
+    }
+  },
+  "by_repo": {
+    "django/django": {
+      "resolved": 6,
+      "tasks": 25
+    },
+    "sphinx-doc/sphinx": {
+      "resolved": 8,
+      "tasks": 25
+    }
+  },
+  "median_steps": 29.0,
+  "median_wall_s": 79.2,
+  "median_max_context_tokens": 13308.0,
+  "format_errors": 263,
+  "output_tokens": 400193,
+  "prompt_tokens": 16409667,
+  "agent_seconds": 690,
+  "grade_seconds": 66,
+  "mode": "text",
+  "workers": 8,
+  "step_limit": 250,
+  "max_tokens": 16384,
+  "settings": [
+    "Model's default thinking (no request overrides)",
+    "mini-swe-agent 2.4.6 (swebench_backticks.yaml): text mode, one shell command per turn in a fenced block, up to 250 steps",
+    "Up to 16,384 tokens per reply, 8 tasks at once",
+    "Task containers have no network; graded by swebench 5.0.2",
+    "vLLM image vllm/vllm-openai:latest"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/bf65a94777f5d9d160d081583832f4f8cc22c537/benchmarks/swe/results/qwen3.6-35b-a3b-fp8/20261209-111450",
+  "conv_base": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/bf65a94777f5d9d160d081583832f4f8cc22c537/benchmarks/swe/results/qwen3.6-35b-a3b-fp8/20261209-111450/trajectories"
+}
