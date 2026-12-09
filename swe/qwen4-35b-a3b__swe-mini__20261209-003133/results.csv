@@ -1,0 +1,51 @@
+instance_id,repo,difficulty,result,detail,exit_status,steps,format_errors,prompt_tokens,output_tokens,reasoning_tokens,max_context_tokens,wall_s,patch_lines,gold_patch_lines
+django__django-11790,django/django,15 min - 1 hour,resolved,,Submitted,37,2,723725,26317,23260,37723,306.7,5,4
+django__django-11815,django/django,15 min - 1 hour,resolved,,Submitted,33,1,728151,27006,22307,37704,314.9,8,7
+django__django-11848,django/django,15 min - 1 hour,tests failed,2 target test(s) still fail,Submitted,26,0,477429,17690,14300,28040,196.9,11,10
+django__django-11880,django/django,<15 min fix,resolved,,Submitted,33,1,459050,14401,8870,26314,172.2,1,1
+django__django-11885,django/django,1-4 hours,resolved,,Submitted,74,4,4591375,69037,58296,115391,1003.4,88,130
+django__django-11951,django/django,<15 min fix,resolved,,Submitted,27,0,274327,8304,5098,17580,97.1,7,3
+django__django-11964,django/django,<15 min fix,resolved,,Submitted,41,2,1235199,36255,31703,51368,612.7,9,8
+django__django-11999,django/django,15 min - 1 hour,resolved,,Submitted,37,0,807325,24568,20207,37023,508.8,2,8
+django__django-12039,django/django,15 min - 1 hour,resolved,,Submitted,33,0,727056,21723,18055,36229,340.0,18,12
+django__django-12050,django/django,15 min - 1 hour,resolved,,Submitted,35,2,362707,11283,7629,20494,132.9,2,19
+django__django-12143,django/django,15 min - 1 hour,resolved,,Submitted,26,2,217489,7650,5316,14118,95.8,2,4
+django__django-12155,django/django,15 min - 1 hour,resolved,,Submitted,23,1,312483,13106,9278,21422,128.9,8,23
+django__django-12193,django/django,<15 min fix,resolved,,Submitted,23,1,169761,5980,3487,13077,62.7,2,4
+django__django-12209,django/django,<15 min fix,resolved,,Submitted,100,1,7796800,108975,98703,134837,2000.2,22,1
+django__django-12262,django/django,15 min - 1 hour,resolved,,Submitted,26,1,357836,12601,8901,22810,121.4,5,2
+django__django-12273,django/django,15 min - 1 hour,no patch,agent stopped: RepeatedFormatError,RepeatedFormatError,55,7,2041360,74415,65869,85450,791.5,0,3
+django__django-12276,django/django,<15 min fix,resolved,,Submitted,21,0,237982,8568,6333,18324,105.4,6,6
+django__django-12304,django/django,<15 min fix,resolved,,Submitted,27,2,413097,17571,14431,27034,195.7,3,1
+django__django-12308,django/django,<15 min fix,tests failed,2 target test(s) still fail,Submitted,30,1,539905,22714,19533,33879,255.2,3,5
+django__django-12325,django/django,1-4 hours,no patch,agent stopped: RepeatedFormatError,RepeatedFormatError,31,5,484934,20168,15769,28043,192.4,0,8
+django__django-12406,django/django,15 min - 1 hour,tests failed,3 target test(s) still fail,Submitted,60,1,2558357,54198,47328,79214,673.0,51,17
+django__django-12708,django/django,1-4 hours,resolved,,Submitted,52,4,1209026,25323,20395,43032,426.5,7,7
+django__django-12713,django/django,15 min - 1 hour,resolved,,Submitted,27,1,272472,7400,3360,16527,96.8,21,30
+django__django-12774,django/django,15 min - 1 hour,resolved,,Submitted,28,1,313383,10975,7641,19070,118.4,18,12
+django__django-9296,django/django,<15 min fix,resolved,,Submitted,28,0,311076,8990,5552,19276,99.9,16,4
+sphinx-doc__sphinx-10323,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,19,1,173673,3756,2352,12768,46.0,6,4
+sphinx-doc__sphinx-10435,sphinx-doc/sphinx,<15 min fix,tests failed,1 target test(s) still fail,Submitted,37,1,634773,19866,17225,33486,338.6,4,6
+sphinx-doc__sphinx-10466,sphinx-doc/sphinx,15 min - 1 hour,resolved,,Submitted,34,1,762530,21643,19311,36107,252.5,6,3
+sphinx-doc__sphinx-10673,sphinx-doc/sphinx,15 min - 1 hour,resolved,,Submitted,79,1,4338129,65323,56767,96485,851.5,31,26
+sphinx-doc__sphinx-11510,sphinx-doc/sphinx,1-4 hours,no patch,agent stopped: RepeatedFormatError,RepeatedFormatError,59,11,2401377,68109,61412,82390,718.1,0,36
+sphinx-doc__sphinx-7590,sphinx-doc/sphinx,>4 hours,tests failed,1 target test(s) still fail,Submitted,62,1,2276602,39060,31057,64700,573.7,30,107
+sphinx-doc__sphinx-7748,sphinx-doc/sphinx,15 min - 1 hour,tests failed,2 target test(s) still fail,Submitted,81,1,4593435,82098,69254,101676,877.1,119,90
+sphinx-doc__sphinx-7757,sphinx-doc/sphinx,15 min - 1 hour,resolved,,Submitted,43,1,658995,12236,8465,28345,140.6,16,25
+sphinx-doc__sphinx-7985,sphinx-doc/sphinx,15 min - 1 hour,no patch,agent stopped: RepeatedFormatError,RepeatedFormatError,37,7,820409,15847,12170,31548,169.3,0,17
+sphinx-doc__sphinx-8035,sphinx-doc/sphinx,15 min - 1 hour,resolved,,Submitted,56,2,1685237,27379,19873,52941,299.1,60,46
+sphinx-doc__sphinx-8056,sphinx-doc/sphinx,15 min - 1 hour,tests failed,1 target test(s) still fail,Submitted,52,3,1341320,29935,24095,49925,340.0,39,13
+sphinx-doc__sphinx-8265,sphinx-doc/sphinx,15 min - 1 hour,resolved,,Submitted,61,1,2440747,63415,57635,87415,772.9,18,18
+sphinx-doc__sphinx-8269,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,26,1,410984,8328,5084,24459,76.6,1,1
+sphinx-doc__sphinx-8475,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,18,2,105769,3154,1287,10235,36.2,4,4
+sphinx-doc__sphinx-8548,sphinx-doc/sphinx,1-4 hours,no patch,agent stopped: RepeatedFormatError,RepeatedFormatError,52,7,1321145,29275,25102,51842,254.6,0,50
+sphinx-doc__sphinx-8551,sphinx-doc/sphinx,15 min - 1 hour,resolved,,Submitted,58,3,1738561,29368,21591,54266,542.3,6,3
+sphinx-doc__sphinx-8638,sphinx-doc/sphinx,15 min - 1 hour,tests failed,1 target test(s) still fail,Submitted,65,4,3335375,65139,57695,97228,762.2,75,2
+sphinx-doc__sphinx-8721,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,107,6,4423096,45456,37157,81324,521.8,27,4
+sphinx-doc__sphinx-9229,sphinx-doc/sphinx,1-4 hours,tests failed,1 target test(s) still fail,Submitted,79,3,2993784,39930,31832,76024,412.0,22,17
+sphinx-doc__sphinx-9230,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,51,3,1005392,19478,15234,34330,277.8,50,2
+sphinx-doc__sphinx-9281,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,46,1,1249414,29896,24695,47757,331.3,8,7
+sphinx-doc__sphinx-9320,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,33,3,653508,17603,12723,33247,150.7,9,8
+sphinx-doc__sphinx-9367,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,11,0,65543,2701,1792,8593,29.3,5,8
+sphinx-doc__sphinx-9461,sphinx-doc/sphinx,1-4 hours,tests failed,3 target test(s) still fail,Submitted,78,4,3172346,49637,40863,80196,439.3,44,52
+sphinx-doc__sphinx-9698,sphinx-doc/sphinx,<15 min fix,resolved,,Submitted,23,1,161530,3777,1894,11369,40.8,2,2
