@@ -44,6 +44,7 @@ const TERMS = {
   tpa: { t: 'Tokens per answer', d: 'Mean tokens the model wrote per question, including its step-by-step working. More tokens means more time and cost per answer.' },
   swe: { t: 'SWE-bench Verified Mini', d: '50 real GitHub issues (25 Django, 25 Sphinx) from SWE-bench Verified. The model works alone in the project\'s official Docker image with only a shell (mini-SWE-agent, up to 250 steps), with no network. Resolved = the official grader applies its patch and every hidden test that must start passing does, and every test that passed still passes.' },
   swe_ci: { t: '95% range', d: 'With 50 tasks one task is 2 points, and a result is known only to within about ±13 points. Two models a few tasks apart cannot be told apart.' },
+  swe_mode: { t: 'How the model runs commands', d: 'text: the model writes one shell command per reply in a fenced block, and a reply with zero or two commands is rejected. tool calls: the model calls a bash tool through the API\'s tool calling. Each model is shown with its best mode; some models (gpt-oss) follow the text format poorly, so they were also run with tool calls.' },
   swe_steps: { t: 'Steps', d: 'Median number of model replies per task, each running one shell command.' },
   frontier: { t: 'Not beaten on both', d: 'A model is on the frontier if no other model is both faster (higher serving score) and more accurate. Every other model has someone better on both axes.' },
   p90: { t: 'Slowest 10%', d: 'The 90th percentile: one request in ten was this slow or slower.' },
@@ -593,7 +594,14 @@ async function answerBrowser(el, done) {
 
 // ---------- quality: coding (SWE-bench Verified Mini) ----------
 const SWE_OUT = { resolved: 'ok', 'tests failed': 'no', 'patch failed to apply': 'no', 'no patch': 'no', 'not run': 'na' };
-const latestSwe = (id) => D.swe.runs.filter((r) => r.meta.model_id === id).at(-1) || null;
+// A model can have one valid run per mode (text: one command per reply in a fenced block; tools: a
+// bash tool through the API's tool calling). bench shows each model's best run and names its mode.
+const sweMode = (r) => r.meta.mode || 'text';
+const MODE_LBL = { text: 'text', tools: 'tool calls' };
+const modeTag = (r) => `<span class="badge" data-info="swe_mode">${MODE_LBL[sweMode(r)] || sweMode(r)}</span>`;
+const sweRunsOf = (id) => D.swe.runs.filter((r) => r.meta.model_id === id);
+const latestSwe = (id) => sweRunsOf(id).reduce((b, r) => (!b || r.meta.resolved > b.meta.resolved || (r.meta.resolved === b.meta.resolved && r.meta.date > b.meta.date) ? r : b), null);
+const otherSwe = (id) => { const best = latestSwe(id); const byMode = new Map(); for (const r of sweRunsOf(id)) if (r !== best && sweMode(r) !== sweMode(best)) byMode.set(sweMode(r), r); return [...byMode.values()]; };
 const minFmt = (s) => (s >= 3600 ? `${f1(s / 3600)} h` : `${f0(s / 60)} min`);
 function wilsonCi(k, n, z = 1.96) { if (!n) return [0, 0]; const p = k / n, d = 1 + (z * z) / n, c = (p + (z * z) / (2 * n)) / d, h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d; return [c - h, c + h]; }
 function sweRows() {
@@ -611,7 +619,7 @@ function codingSection(id) {
   const q = r.meta, color = colorOf(id), [lo, hi] = wilsonCi(q.resolved, q.tasks);
   return `<section class="section card"><div class="section-head" style="margin:0"><div><h2>Coding · SWE-bench Verified Mini ${info('swe')}</h2>
       <p class="small muted">${q.tasks} real GitHub issues (Django, Sphinx), fixed by the model alone in a terminal and graded by the projects' own tests.</p></div>
-      <div style="text-align:right"><div class="big">${q.resolved}<span class="muted" style="font-size:.5em"> of ${q.tasks}</span></div><div class="small muted">${f0(100 * q.resolved / q.tasks)}% resolved · 95% range ${f0(100 * lo)}–${f0(100 * hi)}% ${info('swe_ci')}</div></div></div>
+      <div style="text-align:right"><div class="big">${q.resolved}<span class="muted" style="font-size:.5em"> of ${q.tasks}</span></div><div class="small muted">${modeTag(r)} ${otherSwe(id).map((o) => `(${MODE_LBL[sweMode(o)]}: ${o.meta.resolved})`).join(' ')} · ${f0(100 * q.resolved / q.tasks)}% resolved · 95% range ${f0(100 * lo)}–${f0(100 * hi)}% ${info('swe_ci')}</div></div></div>
     <div class="grid2" style="margin-top:14px"><div>${DIFFS.filter((d) => q.by_difficulty?.[d]).map((d) => { const b = q.by_difficulty[d]; return `<div class="mrow"><span class="nm">${DIFF_LBL[d]} fixes <span class="tiny">${b.resolved}/${b.tasks}</span></span><span class="mbar"><i style="width:${(100 * b.resolved) / b.tasks}%;background:${color}"></i></span><span class="num small">${f0((100 * b.resolved) / b.tasks)}%</span></div>`; }).join('')}</div>
       <dl class="kv"><dt>Steps per task</dt><dd class="num">${f0(q.median_steps)} (median)</dd><dt>Output tokens per task</dt><dd class="num">${f0(q.output_tokens / q.tasks)}</dd>
         <dt>Time for all ${q.tasks}</dt><dd>${minFmt(q.agent_seconds)} with ${q.workers} at once</dd><dt>Settings</dt><dd class="small">${q.settings.map(esc).join('<br>')}</dd>
@@ -620,14 +628,14 @@ function codingSection(id) {
 
 function codingPage(el) {
   const { done, pending } = sweRows();
-  const intro = `<p class="small muted" style="margin:0 0 12px">Can the model, working alone in a terminal, fix a real bug in a real open-source project well enough that the project's own tests pass? ${info('swe')} 50 GitHub issues from SWE-bench Verified Mini (25 Django, 25 Sphinx); the agent is mini-SWE-agent (a shell and nothing else), the task container has no network, and the official SWE-bench grader runs the hidden tests. ${done.length} of ${D.models.length} models evaluated.</p>`;
+  const intro = `<p class="small muted" style="margin:0 0 12px">Can the model, working alone in a terminal, fix a real bug in a real open-source project well enough that the project's own tests pass? ${info('swe')} 50 GitHub issues from SWE-bench Verified Mini (25 Django, 25 Sphinx); the agent is mini-SWE-agent (a shell and nothing else), the task container has no network, and the official SWE-bench grader runs the hidden tests. Each model is shown with its best mode ${info('swe_mode')}. ${done.length} of ${D.models.length} models evaluated.</p>`;
   if (!done.length) {
     el.innerHTML = `<section class="section">${intro}<div class="card"><h3>First results pending</h3><p class="small muted">Runs go one model at a time and appear here as each finishes. An earlier Qwen4-35B-A3B run scored 48 of 50 but is not counted: its task containers could reach the internet, and in 33 of the 50 tasks the agent downloaded code from upstream (the real fix commits, later releases). Every run shown here has the container network switched off.</p></div></section>`;
     return;
   }
   const table = done.map((x) => { const q = x.r.meta, [lo, hi] = wilsonCi(q.resolved, q.tasks), color = colorOf(x.m.id); return `<tr class="click" data-model="${esc(x.m.id)}" tabindex="0">
       <td class="rank">${medal(x.rank)}</td><td>${modelCell({ model: x.m })}</td>
-      <td class="num"><b>${q.resolved}</b> <span class="muted">of ${q.tasks}</span></td>
+      <td class="num"><b>${q.resolved}</b> <span class="muted">of ${q.tasks}</span> ${modeTag(x.r)}${otherSwe(x.m.id).map((o) => `<div class="tiny">${MODE_LBL[sweMode(o)] || sweMode(o)}: ${o.meta.resolved} of ${o.meta.tasks}</div>`).join('')}</td>
       <td style="min-width:180px">${ciBar({ meta: { accuracy: q.resolved / q.tasks, ci95: [lo, hi] } }, color)}<div class="tiny num">${f0(100 * lo)}% – ${f0(100 * hi)}%</div></td>
       ${DIFFS.map((d) => { const b = q.by_difficulty?.[d]; return `<td class="r num small">${b ? `${b.resolved}/${b.tasks}` : '—'}</td>`; }).join('')}
       <td class="r num">${f0(q.median_steps)}</td><td class="r num">${tokFmt(q.output_tokens / q.tasks)}</td><td class="r small">${minFmt(q.agent_seconds)}</td></tr>`; }).join('')
@@ -641,13 +649,13 @@ function codingPage(el) {
         return `<td class="r"><a class="swe ${cls}" href="${esc(x.r.meta.conv_base)}/${esc(t.instance_id)}.md" title="${esc(tip)}" aria-label="${esc(tip)}">${cls === 'ok' ? '✓' : cls === 'no' ? '✗' : '–'}</a></td>`; }).join('')}</tr>`).join('');
   el.innerHTML = `<section class="section">${intro}
       <div class="tablewrap"><table>
-        <thead><tr><th class="rank">#</th><th>Model</th><th>Resolved</th><th>95% range ${info('swe_ci')}</th>${DIFFS.map((d) => `<th class="r">${DIFF_LBL[d]}</th>`).join('')}<th class="r">Steps ${info('swe_steps')}</th><th class="r">Tokens / task</th><th class="r">Time</th></tr></thead>
+        <thead><tr><th class="rank">#</th><th>Model</th><th>Resolved · mode ${info('swe_mode')}</th><th>95% range ${info('swe_ci')}</th>${DIFFS.map((d) => `<th class="r">${DIFF_LBL[d]}</th>`).join('')}<th class="r">Steps ${info('swe_steps')}</th><th class="r">Tokens / task</th><th class="r">Time</th></tr></thead>
         <tbody>${table}</tbody></table></div>
       <p class="tiny" style="margin-top:8px">Difficulty columns: resolved of the tasks the SWE-bench annotators thought a human needs that long for. Time: the whole run, ${done[0].r.meta.workers} tasks at once on one GPU.</p>
     </section>
     <section class="section card"><div class="section-head" style="margin:0"><div><h2>Every task</h2><p class="small muted">✓ resolved, ✗ not (hover for why). Click a mark to read the model's whole conversation for that task.</p></div>
       <select class="select" id="swes" aria-label="Sort tasks"><option value="repo">By task id</option><option value="hard"${F.sort === 'hard' ? ' selected' : ''}>Hardest first (fewest models solve it)</option></select></div>
-      <div class="tablewrap" style="margin-top:10px"><table class="swegrid"><thead><tr><th>Issue</th>${done.map((x) => `<th class="r"><span class="dot" style="background:${colorOf(x.m.id)}"></span> ${esc(x.m.name)}</th>`).join('')}</tr></thead><tbody>${grid}</tbody></table></div>
+      <div class="tablewrap" style="margin-top:10px"><table class="swegrid"><thead><tr><th>Issue</th>${done.map((x) => `<th class="r"><span class="dot" style="background:${colorOf(x.m.id)}"></span> ${esc(x.m.name)}<div class="tiny" style="font-weight:400">${MODE_LBL[sweMode(x.r)]}</div></th>`).join('')}</tr></thead><tbody>${grid}</tbody></table></div>
       <p class="tiny" style="margin-top:10px">Tasks from SWE-bench Verified (MIT licence), the 50-task Mini subset.</p></section>`;
   el.querySelector('#swes').addEventListener('change', (e) => { F.sort = e.target.value; codingPage(el); });
   el.querySelectorAll('tr[data-model]').forEach((tr) => {

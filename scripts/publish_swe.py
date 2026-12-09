@@ -53,15 +53,19 @@ def main():
     shutil.copy(f"{src}/results.csv", out)
     shutil.copy("/data/benchmarks/swe/tasks.csv", os.path.join(DASH, "swe", "tasks.csv"))
     extra = meta.get("extra_body", {})
+    mode = s.get("mode") or meta.get("mode") or "text"   # runs before the field existed are text mode
     dm = {
         "swe_id": sid, "benchmark": "swe-bench-verified-mini", "name": "SWE-bench Verified Mini",
         "date": f"{run[:4]}-{run[4:6]}-{run[6:8]}T{run[9:11]}:{run[11:13]}:{run[13:15]}Z", "model_id": model,
         **{k: s[k] for k in ["tasks", "resolved", "resolved_pct", "outcomes", "by_difficulty", "by_repo", "median_steps",
                              "median_wall_s", "median_max_context_tokens", "format_errors", "output_tokens", "prompt_tokens",
                              "agent_seconds", "grade_seconds"] if k in s},
+        "mode": mode,
         "workers": meta.get("workers"), "step_limit": meta.get("step_limit"), "max_tokens": meta.get("max_tokens"),
         "settings": [thinking(extra, model) + (f" ({json.dumps(extra)})" if extra else ""),
-                     f"{meta.get('agent')}: text mode, one shell command per turn, up to {meta.get('step_limit')} steps",
+                     (f"{meta.get('agent')}: text mode, one shell command per turn in a fenced block, up to {meta.get('step_limit')} steps"
+                      if mode == "text" else
+                      f"{meta.get('agent')}: tool-call mode, a bash tool called through the API's tool calling, up to {meta.get('step_limit')} steps"),
                      f"Up to {meta.get('max_tokens'):,} tokens per reply, {meta.get('workers')} tasks at once",
                      "Task containers have no network; graded by " + str(meta.get("grader")),
                      f"vLLM image {meta.get('image')}"],

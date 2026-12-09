@@ -48,12 +48,13 @@
   "prompt_tokens": 70385979,
   "agent_seconds": 2598,
   "grade_seconds": 129,
+  "mode": "text",
   "workers": 8,
   "step_limit": 250,
   "max_tokens": 16384,
   "settings": [
     "Model's default thinking (no request overrides)",
-    "mini-swe-agent 2.4.6 (swebench_backticks.yaml): text mode, one shell command per turn, up to 250 steps",
+    "mini-swe-agent 2.4.6 (swebench_backticks.yaml): text mode, one shell command per turn in a fenced block, up to 250 steps",
     "Up to 16,384 tokens per reply, 8 tasks at once",
     "Task containers have no network; graded by swebench 5.0.2",
     "vLLM image vllm/vllm-openai:qwen4"

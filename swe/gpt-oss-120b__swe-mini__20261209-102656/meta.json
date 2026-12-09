@@ -49,16 +49,17 @@
   "prompt_tokens": 17416249,
   "agent_seconds": 2314,
   "grade_seconds": 71,
+  "mode": "text",
   "workers": 8,
   "step_limit": 250,
   "max_tokens": 16384,
   "settings": [
     "Reasoning effort medium ({\"reasoning_effort\": \"medium\"})",
-    "mini-swe-agent 2.4.6 (swebench_backticks.yaml): text mode, one shell command per turn, up to 250 steps",
+    "mini-swe-agent 2.4.6 (swebench_backticks.yaml): text mode, one shell command per turn in a fenced block, up to 250 steps",
     "Up to 16,384 tokens per reply, 8 tasks at once",
     "Task containers have no network; graded by swebench 5.0.2",
     "vLLM image vllm/vllm-openai:latest"
   ],
-  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/893fa7b1578677688c91cea733cad6204539e86f/benchmarks/swe/results/gpt-oss-120b/20261209-102656",
-  "conv_base": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/893fa7b1578677688c91cea733cad6204539e86f/benchmarks/swe/results/gpt-oss-120b/20261209-102656/trajectories"
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/5caac4cfddd586654884012f722cdd53d1631f1e/benchmarks/swe/results/gpt-oss-120b/20261209-102656",
+  "conv_base": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/5caac4cfddd586654884012f722cdd53d1631f1e/benchmarks/swe/results/gpt-oss-120b/20261209-102656/trajectories"
 }
