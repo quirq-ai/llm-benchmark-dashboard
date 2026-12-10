@@ -1,0 +1,31 @@
+{
+  "eval_id": "devstral-small-2-24b__mmlu-pro__20261210-035239",
+  "benchmark": "mmlu-pro",
+  "name": "MMLU-Pro",
+  "date": "2026-12-10T04:02:31Z",
+  "model_id": "devstral-small-2-24b",
+  "sample": "2,000 of 12,032 test questions, stratified by subject, seed 20261208",
+  "questions": 2000,
+  "correct": 1466,
+  "accuracy": 0.733,
+  "ci95": [
+    0.7132,
+    0.7519
+  ],
+  "unparsed": 5,
+  "errors": 0,
+  "truncated": 38,
+  "output_tokens_mean": 724.2,
+  "output_tokens_total": 1448416,
+  "wall_seconds": 591.7,
+  "max_tokens": 8192,
+  "concurrency": 256,
+  "settings": [
+    "Default chat template",
+    "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
+    "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
+    "Same vLLM server settings as the speed runs (vllm/vllm-openai:latest)"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/c93429081fa177d7f26f698352e1a4e7be35bcd8/benchmarks/quality/results/devstral-small-2-24b/mmlu-pro__20261210-035239/answers.jsonl",
+  "results": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/c93429081fa177d7f26f698352e1a4e7be35bcd8/benchmarks/quality/results/devstral-small-2-24b/mmlu-pro__20261210-035239"
+}
