@@ -1,0 +1,31 @@
+{
+  "eval_id": "glm-4.7-flash__mmlu-pro__20261210-095854",
+  "benchmark": "mmlu-pro",
+  "name": "MMLU-Pro",
+  "date": "2026-12-10T11:02:57Z",
+  "model_id": "glm-4.7-flash",
+  "sample": "2,000 of 12,032 test questions, stratified by subject, seed 20261208",
+  "questions": 2000,
+  "correct": 1392,
+  "accuracy": 0.696,
+  "ci95": [
+    0.6755,
+    0.7158
+  ],
+  "unparsed": 7,
+  "errors": 0,
+  "truncated": 151,
+  "output_tokens_mean": 1194.3,
+  "output_tokens_total": 2388570,
+  "wall_seconds": 3843.3,
+  "max_tokens": 8192,
+  "concurrency": 256,
+  "settings": [
+    "Thinking off (enable_thinking false)",
+    "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
+    "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
+    "Same vLLM server settings as the speed runs (vllm/vllm-openai:latest)"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/174595619519cb2a1cb0769ce25e679d2f372b03/benchmarks/quality/results/glm-4.7-flash/mmlu-pro__20261210-095854/answers.jsonl",
+  "results": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/174595619519cb2a1cb0769ce25e679d2f372b03/benchmarks/quality/results/glm-4.7-flash/mmlu-pro__20261210-095854"
+}
