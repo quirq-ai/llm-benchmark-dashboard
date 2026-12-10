@@ -1,0 +1,5 @@
+prompt_tokens,model,completed,failed,duration_s,requests_per_s,total_output_tok_s,per_user_tok_s_p50,per_user_tok_s_p90_slowest,ttft_s_p50,ttft_s_p90,ttft_s_p99,tpot_ms_p50,tpot_ms_p90,e2e_s_p50,e2e_s_p90,avg_input_tok,avg_output_tok,spec_accept_len,peak_running,peak_waiting,peak_kv_cache_pct,peak_gpu_power_w,prefill_tok_s
+1024,nemotron-3.5-bolt-e4b,3,0,6.6,0.46,117.1,118.8,118.8,0.039,0.04,0.04,8.42,8.42,2.19,2.19,1024,256,0,1,0,0.1,312,26256
+8192,nemotron-3.5-bolt-e4b,3,0,7.7,0.39,100.3,112.3,111.6,0.279,0.28,0.28,8.9,8.96,2.55,2.56,8192,256,0,1,0,0.3,372,29362
+32768,nemotron-3.5-bolt-e4b,3,0,12.4,0.24,62.0,100.3,100.1,1.6,1.601,1.601,9.97,9.99,4.14,4.15,32768,256,0,1,0,1.9,533,20480
+65280,nemotron-3.5-bolt-e4b,3,0,21.8,0.14,35.2,92.1,91.5,4.53,4.532,4.533,10.86,10.93,7.29,7.32,65280,256,0,1,0,2.7,543,14411

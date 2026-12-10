@@ -1,0 +1,31 @@
+{
+  "run_id": "nemotron-3.5-bolt-e4b__20261210-160907",
+  "date": "2026-12-10T16:09:07Z",
+  "model": {
+    "id": "nemotron-3.5-bolt-e4b",
+    "name": "Nemotron 3.5 Bolt E4B",
+    "org": "NVIDIA",
+    "hf": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+    "size": "4B effective (8B with per-layer embeddings), dense; Gemma 4 E4B fine-tune",
+    "precision": "BF16",
+    "license": "OpenMDW 1.1",
+    "max_context": 65536
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "NVIDIA's fine-tune of Gemma 4 E4B for voice agents (same architecture)",
+    "Thinking off (enable_thinking false; also the chat template's default)",
+    "65,536-token context (what it was trained for and the model card serves); text only (--language-model-only)",
+    "gpu-memory-utilization 0.90; cache about 2.40M tokens",
+    "Up to 2,048 requests at once (max-num-seqs); no speculative decoding (the model card's DFlash draft model is not used)",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 65,280 tokens (the model's limit)"
+  ],
+  "tests": "users 1-2048, context 1K-65K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/3bc8dc4069e484ffa52c1598acb2410ce9ac3800/benchmarks/perf/results/nemotron-3.5-bolt-e4b/20261210-160907",
+  "notes": {
+    "capacity": "Serving speed is the same as Gemma 4 E4B, which shares its architecture: all 2,048 users run at once with the cache 68% full, the first token comes within 1 s at 2,048 users, and total output reaches 10,194 tokens/s. Each person gets 119 tokens/s alone, 92 at 32 users and 39 at 256.",
+    "context": "At its 65K-token limit the first token takes 4.5 s and writing speed is still 92 tokens/s (119 at 1K).",
+    "longdocs": "Up to 64 users' 32K-token documents run at once with the first token in about 3 s; at 128 the cache is full (about 113 at once) and the wait reaches 33 s, then 262 s at 256. Total output levels off at about 280 tokens/s."
+  }
+}
