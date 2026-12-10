@@ -1,0 +1,31 @@
+{
+  "run_id": "glm-4.7-flash__20261210-074233",
+  "date": "2026-12-10T07:42:33Z",
+  "model": {
+    "id": "glm-4.7-flash",
+    "name": "GLM-4.7-Flash",
+    "org": "Z.ai",
+    "hf": "https://huggingface.co/zai-org/GLM-4.7-Flash",
+    "size": "30B total, 3B active (MoE, 4 of 64 experts; MLA attention)",
+    "precision": "BF16",
+    "license": "MIT",
+    "max_context": 202752
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Thinking off (enable_thinking false); it is on by default, and the glm45 reasoning parser moves it out of the reply",
+    "202,752-token context (the model's limit)",
+    "Tool calls with --tool-call-parser glm47; not used by these tests",
+    "gpu-memory-utilization 0.90; the BF16 weights take 56 GB, leaving a cache of about 204K tokens",
+    "Up to 1,024 requests at once (max-num-seqs): with 2,048 the server did not start (no memory left for the cache)",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 202,496 tokens (the model's limit)"
+  ],
+  "tests": "users 1-2048, context 1K-202K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/f894186de6bcafd2b536a91ac1e6ec7cc2335a69/benchmarks/perf/results/glm-4.7-flash/20261210-074233",
+  "notes": {
+    "capacity": "Works on at most about 889 requests at once, with the cache full; the first token comes within 0.35 s up to 512 users, then takes 15 s at 1,024 and 69 s at 2,048. Total output reaches 3,099 tokens/s. Each person's speed falls quickly as users are added: 98 tokens/s alone, 36 at 8 users, 14 at 64 and 9 at 512.",
+    "context": "Reaches its full 202K-token context with the cache 99.5% full: the first token takes 2.7 s at 32K, 31 s at 131K and 72 s at 202K. Writing speed falls from 85 tokens/s at 1K to 55 at 131K and 45 at 202K.",
+    "longdocs": "The cache holds only about six 32K-token documents at once (98% full); the rest wait in line, so the median wait for the first token reaches 50 s at 16 users and about 24 minutes at 256. Total output stays at about 87 tokens/s from 16 users up."
+  }
+}
