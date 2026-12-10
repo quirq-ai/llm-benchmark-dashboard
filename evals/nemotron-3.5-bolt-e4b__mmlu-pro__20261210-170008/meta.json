@@ -1,0 +1,31 @@
+{
+  "eval_id": "nemotron-3.5-bolt-e4b__mmlu-pro__20261210-170008",
+  "benchmark": "mmlu-pro",
+  "name": "MMLU-Pro",
+  "date": "2026-12-10T17:03:22Z",
+  "model_id": "nemotron-3.5-bolt-e4b",
+  "sample": "2,000 of 12,032 test questions, stratified by subject, seed 20261208",
+  "questions": 2000,
+  "correct": 1417,
+  "accuracy": 0.7085,
+  "ci95": [
+    0.6882,
+    0.728
+  ],
+  "unparsed": 0,
+  "errors": 0,
+  "truncated": 0,
+  "output_tokens_mean": 874.2,
+  "output_tokens_total": 1748495,
+  "wall_seconds": 193.9,
+  "max_tokens": 8192,
+  "concurrency": 256,
+  "settings": [
+    "Thinking off (enable_thinking false)",
+    "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
+    "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
+    "Same vLLM server settings as the speed runs (vllm/vllm-openai:latest)"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/dc2d67f37bdaf3291d2f9565e632eb722257a97b/benchmarks/quality/results/nemotron-3.5-bolt-e4b/mmlu-pro__20261210-170008/answers.jsonl",
+  "results": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/dc2d67f37bdaf3291d2f9565e632eb722257a97b/benchmarks/quality/results/nemotron-3.5-bolt-e4b/mmlu-pro__20261210-170008"
+}
