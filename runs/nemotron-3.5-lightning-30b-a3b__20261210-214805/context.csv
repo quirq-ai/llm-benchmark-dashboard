@@ -1,0 +1,6 @@
+prompt_tokens,model,completed,failed,duration_s,requests_per_s,total_output_tok_s,per_user_tok_s_p50,per_user_tok_s_p90_slowest,ttft_s_p50,ttft_s_p90,ttft_s_p99,tpot_ms_p50,tpot_ms_p90,e2e_s_p50,e2e_s_p90,avg_input_tok,avg_output_tok,spec_accept_len,peak_running,peak_waiting,peak_kv_cache_pct,peak_gpu_power_w,prefill_tok_s
+1024,nemotron-3.5-lightning-30b-a3b,3,0,4.5,0.66,169.0,175.8,175.7,0.063,0.065,0.066,5.69,5.69,1.51,1.52,1024,256,0,1,0,0.2,312,16254
+8192,nemotron-3.5-lightning-30b-a3b,3,0,5.0,0.6,153.0,175.5,174.6,0.217,0.219,0.22,5.7,5.73,1.67,1.68,8192,256,0,1,0,0.4,359,37751
+32768,nemotron-3.5-lightning-30b-a3b,3,0,7.5,0.4,102.8,173.5,172.8,1.019,1.022,1.023,5.76,5.79,2.49,2.5,32768,256,0,1,0,1.7,562,32157
+131072,nemotron-3.5-lightning-30b-a3b,3,0,22.8,0.13,33.7,165.4,165.4,6.047,6.061,6.064,6.04,6.04,7.59,7.6,131072,256,0,1,0,5.0,603,21676
+261888,nemotron-3.5-lightning-30b-a3b,3,0,57.9,0.05,13.3,155.8,155.7,17.692,17.727,17.735,6.42,6.42,19.33,19.36,261888,256,0,1,0,9.4,605,14803

@@ -1,0 +1,30 @@
+{
+  "run_id": "nemotron-3.5-lightning-30b-a3b__20261210-214805",
+  "date": "2026-12-10T21:48:05Z",
+  "model": {
+    "id": "nemotron-3.5-lightning-30b-a3b",
+    "name": "Nemotron 3.5 Lightning 30B-A3B",
+    "org": "NVIDIA",
+    "hf": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "size": "30B total, 3B active (Mamba-attention hybrid MoE)",
+    "precision": "BF16",
+    "license": "OpenMDW 1.1",
+    "max_context": 262144
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Thinking off (enable_thinking false); the model thinks by default, so this is sent with every request",
+    "262,144-token context; Mamba state in float16 with stochastic rounding, flashinfer Mamba backend, async scheduling (the model card's settings)",
+    "gpu-memory-utilization 0.90; weights 58.9 GiB, cache 21.8 GiB (vLLM reports about 2.83M tokens: most layers are Mamba, which keep a fixed-size state per request)",
+    "Up to 2,048 requests at once (max-num-seqs); no speculative decoding",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 261,888 tokens (the model's limit)"
+  ],
+  "tests": "users 1-2048, context 1K-262K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/f78dab4bfaaf79be58520dad05224d2998a75859/benchmarks/perf/results/nemotron-3.5-lightning-30b-a3b/20261210-214805",
+  "notes": {
+    "capacity": "The fastest single user in this batch after Inkling: 175 tokens/s alone, 27 at 32 users and 16 at 256, with the first token within 0.3 s up to 512 users. The cache fills at about 545 requests running at once, so total output levels off at about 5,500 tokens/s (5,482 at 2,048 users) and the first token takes 15 s at 1,024 users and 48 s at 2,048.",
+    "context": "Long prompts barely slow it: at its full 262K-token context the first token takes 17.7 s and writing speed is still 156 tokens/s (176 at 1K). Prompt reading runs at about 32,000 tokens/s at 32K and 15,000 at 262K.",
+    "longdocs": "Up to 64 users' 32K-token documents run at once with the first token in about 2.6 s (cache 82% full); at 128 the cache is full (about 77 at once) and the wait reaches 88 s, then 289 s at 256. Total output levels off at about 340 tokens/s, the most for long documents in this batch."
+  }
+}
