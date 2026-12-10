@@ -1,0 +1,6 @@
+prompt_tokens,model,completed,failed,duration_s,requests_per_s,total_output_tok_s,per_user_tok_s_p50,per_user_tok_s_p90_slowest,ttft_s_p50,ttft_s_p90,ttft_s_p99,tpot_ms_p50,tpot_ms_p90,e2e_s_p50,e2e_s_p90,avg_input_tok,avg_output_tok,spec_accept_len,peak_running,peak_waiting,peak_kv_cache_pct,peak_gpu_power_w,prefill_tok_s
+1024,devstral-small-2-24b,3,0,14.2,0.21,54.2,54.8,54.8,0.076,0.077,0.077,18.23,18.23,4.73,4.73,1024,256,0,1,0,0.3,362,13474
+8192,devstral-small-2-24b,3,0,16.4,0.18,46.8,52.5,52.4,0.613,0.614,0.614,19.04,19.08,5.47,5.48,8192,256,0,1,0,2.3,505,13364
+32768,devstral-small-2-24b,3,0,26.5,0.11,28.9,46.0,46.0,3.306,3.311,3.312,21.73,21.74,8.85,8.85,32768,256,0,1,0,8.9,601,9912
+131072,devstral-small-2-24b,3,0,106.1,0.03,7.2,30.6,30.6,27.094,27.141,27.152,32.65,32.66,35.42,35.47,131072,256,0,1,0,35.5,605,4838
+261888,devstral-small-2-24b,3,0,309.1,0.01,2.5,21.4,21.4,91.249,91.259,91.261,46.62,46.62,103.14,103.15,261888,256,0,1,0,70.9,605,2870

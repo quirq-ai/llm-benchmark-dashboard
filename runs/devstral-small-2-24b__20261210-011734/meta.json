@@ -1,0 +1,31 @@
+{
+  "run_id": "devstral-small-2-24b__20261210-011734",
+  "date": "2026-12-10T01:17:34Z",
+  "model": {
+    "id": "devstral-small-2-24b",
+    "name": "Devstral Small 2 24B",
+    "org": "Mistral AI",
+    "hf": "https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512",
+    "size": "24B dense",
+    "precision": "FP8 (as published)",
+    "license": "Apache-2.0",
+    "max_context": 262144
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Agentic coding model (Mistral 3 architecture); no thinking mode",
+    "262,144-token context (the model card's serving length); text only (--language-model-only)",
+    "Tool calls in Mistral's format (--tool-call-parser mistral); not used by these tests",
+    "gpu-memory-utilization 0.90; cache about 370K tokens",
+    "Up to 2,048 requests at once (max-num-seqs); no speculative decoding",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 261,888 tokens (the model's limit)"
+  ],
+  "tests": "users 1-2048, context 1K-262K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/3d0b1b9fa175c85695f28af1f97f3b107e8fb076/benchmarks/perf/results/devstral-small-2-24b/20261210-011734",
+  "notes": {
+    "capacity": "A dense 24B model: one person gets about 55 tokens/s, and total output tops out near 1,270 tokens/s from 256 users up. The server never processed more than about 46 users' requests at once up to 512 users, although the cache was under 5% full and none were queued in the scheduler, so the time to the first token grew to 17 s at 256 users and 37 s at 512 (122 s at 1,024 and 301 s at 2,048); the logs do not show what held the requests back.",
+    "context": "Reaches its full 262K-token context: the first token takes 3.3 s at 32K, 27 s at 131K and 91 s at 262K. Writing speed falls from 55 tokens/s at 1K to 31 at 131K and 21 at 262K. Prompt reading runs at about 13,000 tokens/s at 8K and 2,900 at 262K.",
+    "longdocs": "At most 11 such requests ran at once, with the cache 99% full; the rest wait in line, so the median wait for the first token reaches 23 s at 16 users and about 25 minutes at 256. Total output stays at about 84 tokens/s from 16 users up."
+  }
+}
