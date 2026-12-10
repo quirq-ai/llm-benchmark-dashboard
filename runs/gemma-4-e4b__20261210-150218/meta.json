@@ -1,0 +1,30 @@
+{
+  "run_id": "gemma-4-e4b__20261210-150218",
+  "date": "2026-12-10T15:02:18Z",
+  "model": {
+    "id": "gemma-4-e4b",
+    "name": "Gemma 4 E4B",
+    "org": "Google",
+    "hf": "https://huggingface.co/google/gemma-4-E4B-it",
+    "size": "4B effective (8B with per-layer embeddings), dense",
+    "precision": "BF16",
+    "license": "Apache-2.0 (Gemma 4 terms)",
+    "max_context": 131072
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Thinking off (enable_thinking false; also the chat template's default)",
+    "131,072-token context (the model's limit); text only (--language-model-only)",
+    "gpu-memory-utilization 0.90; cache about 2.98M tokens",
+    "Up to 2,048 requests at once (max-num-seqs); no speculative decoding",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 130,816 tokens (the model's limit)"
+  ],
+  "tests": "users 1-2048, context 1K-131K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/dfd7b04a079957d86edd95693b047c336dc7c86c/benchmarks/perf/results/gemma-4-e4b/20261210-150218",
+  "notes": {
+    "capacity": "Runs all 2,048 users at once with the cache only 68% full, and the first token still comes within 1 s at 2,048 users (0.18 s at 512). Total output reaches 10,153 tokens/s, the most on the board so far. Each person gets 119 tokens/s alone, still 92 at 32 users and 38 at 256.",
+    "context": "Reaches its full 131K-token context: the first token takes 1.6 s at 32K and 14.5 s at 131K, and writing speed only falls from 119 tokens/s to 84. Prompt reading runs at about 20,000 tokens/s at 32K and 9,000 at 131K.",
+    "longdocs": "Up to 64 users' 32K-token documents run at once with the first token in about 3 s; at 128 the cache is full (about 112 at once) and the wait reaches 34 s, then 263 s at 256. Total output levels off at about 280 tokens/s."
+  }
+}
