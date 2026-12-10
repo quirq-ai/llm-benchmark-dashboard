@@ -1,0 +1,66 @@
+{
+  "swe_id": "nemotron-3.5-bolt-e4b__swe-mini__20261210-170322",
+  "benchmark": "swe-bench-verified-mini",
+  "name": "SWE-bench Verified Mini",
+  "date": "2026-12-10T17:03:22Z",
+  "model_id": "nemotron-3.5-bolt-e4b",
+  "tasks": 50,
+  "resolved": 5,
+  "resolved_pct": 10.0,
+  "outcomes": {
+    "no patch": 16,
+    "patch failed to apply": 11,
+    "resolved": 5,
+    "tests failed": 17,
+    "not graded": 1
+  },
+  "by_difficulty": {
+    "1-4 hours": {
+      "resolved": 1,
+      "tasks": 7
+    },
+    "15 min - 1 hour": {
+      "resolved": 2,
+      "tasks": 23
+    },
+    "<15 min fix": {
+      "resolved": 2,
+      "tasks": 19
+    },
+    ">4 hours": {
+      "resolved": 0,
+      "tasks": 1
+    }
+  },
+  "by_repo": {
+    "django/django": {
+      "resolved": 4,
+      "tasks": 25
+    },
+    "sphinx-doc/sphinx": {
+      "resolved": 1,
+      "tasks": 25
+    }
+  },
+  "median_steps": 15.5,
+  "median_wall_s": 46.2,
+  "median_max_context_tokens": 12387.5,
+  "format_errors": 33,
+  "output_tokens": 218367,
+  "prompt_tokens": 7705713,
+  "agent_seconds": 471,
+  "grade_seconds": 1862,
+  "mode": "text",
+  "workers": 8,
+  "step_limit": 250,
+  "max_tokens": 16384,
+  "settings": [
+    "Model's default thinking (no request overrides)",
+    "mini-swe-agent 2.4.6 (swebench_backticks.yaml): text mode, one shell command per turn in a fenced block, up to 250 steps",
+    "Up to 16,384 tokens per reply, 8 tasks at once",
+    "Task containers have no network; graded by swebench 5.0.2",
+    "vLLM image vllm/vllm-openai:latest"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/e2679ad53c9c606e6b5eff255b7a50253cbc6354/benchmarks/swe/results/nemotron-3.5-bolt-e4b/20261210-170322",
+  "conv_base": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/e2679ad53c9c606e6b5eff255b7a50253cbc6354/benchmarks/swe/results/nemotron-3.5-bolt-e4b/20261210-170322/trajectories"
+}
