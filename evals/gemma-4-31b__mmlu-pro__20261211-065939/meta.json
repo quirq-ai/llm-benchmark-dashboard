@@ -1,0 +1,31 @@
+{
+  "eval_id": "gemma-4-31b__mmlu-pro__20261211-065939",
+  "benchmark": "mmlu-pro",
+  "name": "MMLU-Pro",
+  "date": "2026-12-11T07:30:11Z",
+  "model_id": "gemma-4-31b",
+  "sample": "2,000 of 12,032 test questions, stratified by subject, seed 20261208",
+  "questions": 2000,
+  "correct": 1729,
+  "accuracy": 0.8645,
+  "ci95": [
+    0.8488,
+    0.8788
+  ],
+  "unparsed": 0,
+  "errors": 0,
+  "truncated": 3,
+  "output_tokens_mean": 559.4,
+  "output_tokens_total": 1118801,
+  "wall_seconds": 1832.0,
+  "max_tokens": 8192,
+  "concurrency": 256,
+  "settings": [
+    "Thinking off (enable_thinking false)",
+    "Zero-shot chain of thought, official MMLU-Pro prompt and answer extraction",
+    "Greedy (temperature 0), up to 8,192 tokens per answer, 256 questions at once",
+    "Same vLLM server settings as the speed runs (vllm/vllm-openai:latest)"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/be64dfb712f2b655c87adafb8d11169735364946/benchmarks/quality/results/gemma-4-31b/mmlu-pro__20261211-065939/answers.jsonl",
+  "results": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/be64dfb712f2b655c87adafb8d11169735364946/benchmarks/quality/results/gemma-4-31b/mmlu-pro__20261211-065939"
+}
