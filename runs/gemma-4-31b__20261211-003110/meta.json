@@ -1,0 +1,30 @@
+{
+  "run_id": "gemma-4-31b__20261211-003110",
+  "date": "2026-12-11T00:31:10Z",
+  "model": {
+    "id": "gemma-4-31b",
+    "name": "Gemma 4 31B",
+    "org": "Google",
+    "hf": "https://huggingface.co/google/gemma-4-31B-it",
+    "size": "31B dense",
+    "precision": "BF16",
+    "license": "Apache-2.0 (Gemma 4 terms)",
+    "max_context": 131072
+  },
+  "hardware": "1× NVIDIA RTX PRO 6000 Blackwell, 96 GB",
+  "engine": "vLLM 0.34 (vllm/vllm-openai:latest)",
+  "settings": [
+    "Thinking off (enable_thinking false; also the chat template's default)",
+    "131,072-token context (the model allows 262,144, but one 262K request needs 33 GiB of cache and only about 25 GiB is left after the weights); text only (--language-model-only)",
+    "gpu-memory-utilization 0.92 (other models 0.90: at 0.90 the cache was 0.16 GiB short of one 131K request); weights 57.9 GiB, cache 24.8 GiB (vLLM reports 131,456 tokens)",
+    "Up to 1,024 requests at once (max-num-seqs; 2,048 does not start); no speculative decoding",
+    "Users test up to 2,048 and long documents up to 256 users; prompt-length test stops at 130,816 tokens (the model's limit here)"
+  ],
+  "tests": "users 1-2048, context 1K-131K, long documents 1-256",
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/884c154ad66a0677584432dd1adffe2d08bb61d8/benchmarks/perf/results/gemma-4-31b/20261211-003110",
+  "notes": {
+    "capacity": "The slowest model on the board: 23 tokens/s for one person, 18 at 32 users and 15 at 64. Its 58 GiB of weights leave a small cache, which fills at about 120 requests running at once, so total output levels off at about 840 tokens/s and the first token takes 6 s at 128 users, 98 s at 512 and 450 s at 2,048.",
+    "context": "The first token takes 1.7 s at 8K, 9.8 s at 32K and 86 s at 131K; writing speed falls from 22 tokens/s to 19.",
+    "longdocs": "Only 3 users' 32K-token documents fit in the cache at once (97% full), so everyone else waits: the first token takes 20 s at 4 users, 4 min at 16 and 78 min at 256. Total output stays at about 28 tokens/s. Not suited to long documents on this GPU."
+  }
+}

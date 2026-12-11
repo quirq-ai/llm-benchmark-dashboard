@@ -1,0 +1,5 @@
+prompt_tokens,model,completed,failed,duration_s,requests_per_s,total_output_tok_s,per_user_tok_s_p50,per_user_tok_s_p90_slowest,ttft_s_p50,ttft_s_p90,ttft_s_p99,tpot_ms_p50,tpot_ms_p90,e2e_s_p50,e2e_s_p90,avg_input_tok,avg_output_tok,spec_accept_len,peak_running,peak_waiting,peak_kv_cache_pct,peak_gpu_power_w,prefill_tok_s
+1024,gemma-4-31b,3,0,34.7,0.09,22.1,22.4,22.4,0.197,0.197,0.197,44.61,44.62,11.57,11.58,1024,256,0,1,0,4.0,429,5198
+8192,gemma-4-31b,3,0,40.3,0.07,19.1,21.8,21.8,1.739,1.741,1.741,45.85,45.85,13.43,13.43,8192,256,0,1,0,6.3,579,4711
+32768,gemma-4-31b,3,0,66.3,0.05,11.6,20.7,20.7,9.761,9.77,9.773,48.35,48.35,22.09,22.1,32768,256,0,1,0,67.5,600,3357
+130816,gemma-4-31b,3,0,297.7,0.01,2.6,18.7,18.7,85.585,85.729,85.761,53.45,53.45,99.21,99.34,130816,256,0,1,0,98.6,602,1528
