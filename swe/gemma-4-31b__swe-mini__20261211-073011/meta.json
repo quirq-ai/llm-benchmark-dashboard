@@ -1,0 +1,65 @@
+{
+  "swe_id": "gemma-4-31b__swe-mini__20261211-073011",
+  "benchmark": "swe-bench-verified-mini",
+  "name": "SWE-bench Verified Mini",
+  "date": "2026-12-11T07:30:11Z",
+  "model_id": "gemma-4-31b",
+  "tasks": 50,
+  "resolved": 27,
+  "resolved_pct": 54.0,
+  "outcomes": {
+    "no patch": 6,
+    "resolved": 27,
+    "tests failed": 15,
+    "patch failed to apply": 2
+  },
+  "by_difficulty": {
+    "1-4 hours": {
+      "resolved": 1,
+      "tasks": 7
+    },
+    "15 min - 1 hour": {
+      "resolved": 14,
+      "tasks": 23
+    },
+    "<15 min fix": {
+      "resolved": 12,
+      "tasks": 19
+    },
+    ">4 hours": {
+      "resolved": 0,
+      "tasks": 1
+    }
+  },
+  "by_repo": {
+    "django/django": {
+      "resolved": 15,
+      "tasks": 25
+    },
+    "sphinx-doc/sphinx": {
+      "resolved": 12,
+      "tasks": 25
+    }
+  },
+  "median_steps": 17.5,
+  "median_wall_s": 494.0,
+  "median_max_context_tokens": 14164.5,
+  "format_errors": 53,
+  "output_tokens": 321141,
+  "prompt_tokens": 9322761,
+  "agent_seconds": 4149,
+  "grade_seconds": 126,
+  "mode": "text",
+  "workers": 8,
+  "step_limit": 250,
+  "max_tokens": 16384,
+  "settings": [
+    "Model's default thinking (no request overrides)",
+    "mini-swe-agent 2.4.6 (swebench_backticks.yaml): text mode, one shell command per turn in a fenced block, up to 250 steps",
+    "Up to 16,384 tokens per reply, 8 tasks at once",
+    "Task containers have no network; graded by swebench 5.0.2",
+    "vLLM image vllm/vllm-openai:latest"
+  ],
+  "source": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/tree/4c838ef4e788f490fda52800295ce8c821752c2b/benchmarks/swe/results/gemma-4-31b/20261211-073011",
+  "conv_base": "https://github.com/quirq-gates/llm-server-rtx-pro-6000/blob/4c838ef4e788f490fda52800295ce8c821752c2b/benchmarks/swe/results/gemma-4-31b/20261211-073011/trajectories"
+}
